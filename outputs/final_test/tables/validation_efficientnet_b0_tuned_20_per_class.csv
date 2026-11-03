@@ -1,0 +1,201 @@
+species,support,precision,recall,f1
+Black footed Albatross,5,1.0,0.8,0.8888888888888888
+Laysan Albatross,4,1.0,0.75,0.8571428571428571
+Sooty Albatross,4,0.75,0.75,0.75
+Groove billed Ani,5,0.7142857142857143,1.0,0.8333333333333334
+Crested Auklet,5,1.0,1.0,1.0
+Least Auklet,5,1.0,1.0,1.0
+Parakeet Auklet,4,1.0,1.0,1.0
+Rhinoceros Auklet,4,1.0,0.75,0.8571428571428571
+Brewer Blackbird,4,1.0,1.0,1.0
+Red winged Blackbird,5,1.0,0.8,0.8888888888888888
+Rusty Blackbird,4,0.8,1.0,0.8888888888888888
+Yellow headed Blackbird,4,1.0,1.0,1.0
+Bobolink,5,1.0,1.0,1.0
+Indigo Bunting,5,0.5714285714285714,0.8,0.6666666666666666
+Lazuli Bunting,5,1.0,1.0,1.0
+Painted Bunting,5,1.0,1.0,1.0
+Cardinal,4,1.0,0.75,0.8571428571428571
+Spotted Catbird,5,0.8333333333333334,1.0,0.9090909090909091
+Gray Catbird,5,1.0,0.8,0.8888888888888888
+Yellow breasted Chat,4,1.0,0.75,0.8571428571428571
+Eastern Towhee,5,1.0,0.6,0.75
+Chuck will Widow,4,0.6666666666666666,0.5,0.5714285714285714
+Brandt Cormorant,5,0.6666666666666666,0.4,0.5
+Red faced Cormorant,5,1.0,1.0,1.0
+Pelagic Cormorant,4,0.5,0.5,0.5
+Bronzed Cowbird,4,0.6,0.75,0.6666666666666666
+Shiny Cowbird,4,0.16666666666666666,0.25,0.2
+Brown Creeper,5,1.0,1.0,1.0
+American Crow,5,0.6,0.6,0.6
+Fish Crow,4,0.16666666666666666,0.25,0.2
+Black billed Cuckoo,5,1.0,0.2,0.3333333333333333
+Mangrove Cuckoo,5,0.8333333333333334,1.0,0.9090909090909091
+Yellow billed Cuckoo,4,0.75,0.75,0.75
+Gray crowned Rosy Finch,5,0.8333333333333334,1.0,0.9090909090909091
+Purple Finch,5,1.0,1.0,1.0
+Northern Flicker,5,1.0,1.0,1.0
+Acadian Flycatcher,4,0.0,0.0,0.0
+Great Crested Flycatcher,5,0.8,0.8,0.8
+Least Flycatcher,5,0.3,0.6,0.4
+Olive sided Flycatcher,5,0.8,0.8,0.8
+Scissor tailed Flycatcher,5,1.0,0.8,0.8888888888888888
+Vermilion Flycatcher,4,1.0,1.0,1.0
+Yellow bellied Flycatcher,4,0.6666666666666666,0.5,0.5714285714285714
+Frigatebird,4,1.0,1.0,1.0
+Northern Fulmar,5,0.6,0.6,0.6
+Gadwall,5,0.8,0.8,0.8
+American Goldfinch,4,1.0,0.75,0.8571428571428571
+European Goldfinch,4,1.0,1.0,1.0
+Boat tailed Grackle,4,0.3333333333333333,0.25,0.2857142857142857
+Eared Grebe,5,0.6666666666666666,0.8,0.7272727272727273
+Horned Grebe,4,1.0,0.75,0.8571428571428571
+Pied billed Grebe,4,0.6,0.75,0.6666666666666666
+Western Grebe,4,0.6666666666666666,1.0,0.8
+Blue Grosbeak,4,0.6666666666666666,0.5,0.5714285714285714
+Evening Grosbeak,5,1.0,1.0,1.0
+Pine Grosbeak,4,1.0,1.0,1.0
+Rose breasted Grosbeak,5,1.0,1.0,1.0
+Pigeon Guillemot,4,0.8,1.0,0.8888888888888888
+California Gull,4,0.0,0.0,0.0
+Glaucous winged Gull,4,1.0,0.5,0.6666666666666666
+Heermann Gull,5,1.0,1.0,1.0
+Herring Gull,4,0.2857142857142857,0.5,0.36363636363636365
+Ivory Gull,5,0.7142857142857143,1.0,0.8333333333333334
+Ring billed Gull,5,0.75,0.6,0.6666666666666666
+Slaty backed Gull,5,1.0,0.8,0.8888888888888888
+Western Gull,5,0.75,0.6,0.6666666666666666
+Anna Hummingbird,4,1.0,1.0,1.0
+Ruby throated Hummingbird,4,1.0,1.0,1.0
+Rufous Hummingbird,5,1.0,1.0,1.0
+Green Violetear,4,1.0,1.0,1.0
+Long tailed Jaeger,4,0.75,0.75,0.75
+Pomarine Jaeger,5,0.75,0.6,0.6666666666666666
+Blue Jay,5,1.0,1.0,1.0
+Florida Jay,4,0.8,1.0,0.8888888888888888
+Green Jay,5,1.0,1.0,1.0
+Dark eyed Junco,5,0.8,0.8,0.8
+Tropical Kingbird,5,1.0,1.0,1.0
+Gray Kingbird,5,0.5555555555555556,1.0,0.7142857142857143
+Belted Kingfisher,5,0.6666666666666666,0.8,0.7272727272727273
+Green Kingfisher,5,1.0,0.8,0.8888888888888888
+Pied Kingfisher,5,0.8,0.8,0.8
+Ringed Kingfisher,5,1.0,0.8,0.8888888888888888
+White breasted Kingfisher,5,1.0,1.0,1.0
+Red legged Kittiwake,4,0.8,1.0,0.8888888888888888
+Horned Lark,5,1.0,1.0,1.0
+Pacific Loon,4,0.75,0.75,0.75
+Mallard,5,1.0,1.0,1.0
+Western Meadowlark,5,1.0,1.0,1.0
+Hooded Merganser,4,1.0,1.0,1.0
+Red breasted Merganser,4,1.0,0.75,0.8571428571428571
+Mockingbird,5,0.75,0.6,0.6666666666666666
+Nighthawk,5,0.8333333333333334,1.0,0.9090909090909091
+Clark Nutcracker,5,1.0,0.8,0.8888888888888888
+White breasted Nuthatch,4,1.0,1.0,1.0
+Baltimore Oriole,4,1.0,1.0,1.0
+Hooded Oriole,4,0.6666666666666666,1.0,0.8
+Orchard Oriole,5,1.0,0.8,0.8888888888888888
+Scott Oriole,4,1.0,0.75,0.8571428571428571
+Ovenbird,4,1.0,1.0,1.0
+Brown Pelican,4,1.0,1.0,1.0
+White Pelican,5,1.0,1.0,1.0
+Western Wood Pewee,4,0.0,0.0,0.0
+Sayornis,4,0.5,0.25,0.3333333333333333
+American Pipit,4,0.5,1.0,0.6666666666666666
+Whip poor Will,4,0.6666666666666666,0.5,0.5714285714285714
+Horned Puffin,4,1.0,1.0,1.0
+Common Raven,4,0.5,0.5,0.5
+White necked Raven,4,1.0,0.5,0.6666666666666666
+American Redstart,5,0.7142857142857143,1.0,0.8333333333333334
+Geococcyx,5,1.0,1.0,1.0
+Loggerhead Shrike,5,1.0,1.0,1.0
+Great Grey Shrike,5,1.0,1.0,1.0
+Baird Sparrow,4,0.75,0.75,0.75
+Black throated Sparrow,4,1.0,1.0,1.0
+Brewer Sparrow,5,0.5,0.4,0.4444444444444444
+Chipping Sparrow,4,0.5,0.25,0.3333333333333333
+Clay colored Sparrow,5,0.8,0.8,0.8
+House Sparrow,5,0.625,1.0,0.7692307692307693
+Field Sparrow,4,0.6666666666666666,0.5,0.5714285714285714
+Fox Sparrow,4,1.0,1.0,1.0
+Grasshopper Sparrow,5,1.0,0.8,0.8888888888888888
+Harris Sparrow,4,0.8,1.0,0.8888888888888888
+Henslow Sparrow,5,1.0,0.4,0.5714285714285714
+Le Conte Sparrow,5,0.4,0.8,0.5333333333333333
+Lincoln Sparrow,4,0.6,0.75,0.6666666666666666
+Nelson Sharp tailed Sparrow,4,0.6,0.75,0.6666666666666666
+Savannah Sparrow,4,0.75,0.75,0.75
+Seaside Sparrow,5,1.0,0.4,0.5714285714285714
+Song Sparrow,4,0.6,0.75,0.6666666666666666
+Tree Sparrow,4,0.8,1.0,0.8888888888888888
+Vesper Sparrow,4,1.0,0.75,0.8571428571428571
+White crowned Sparrow,4,1.0,1.0,1.0
+White throated Sparrow,5,0.6666666666666666,0.8,0.7272727272727273
+Cape Glossy Starling,5,1.0,0.8,0.8888888888888888
+Bank Swallow,4,0.6666666666666666,0.5,0.5714285714285714
+Barn Swallow,4,0.8,1.0,0.8888888888888888
+Cliff Swallow,4,0.0,0.0,0.0
+Tree Swallow,5,1.0,1.0,1.0
+Scarlet Tanager,4,1.0,1.0,1.0
+Summer Tanager,4,1.0,1.0,1.0
+Artic Tern,4,1.0,0.75,0.8571428571428571
+Black Tern,5,1.0,1.0,1.0
+Caspian Tern,4,0.75,0.75,0.75
+Common Tern,5,0.5714285714285714,0.8,0.6666666666666666
+Elegant Tern,5,0.75,0.6,0.6666666666666666
+Forsters Tern,5,0.75,0.6,0.6666666666666666
+Least Tern,4,0.6,0.75,0.6666666666666666
+Green tailed Towhee,4,0.75,0.75,0.75
+Brown Thrasher,4,1.0,0.5,0.6666666666666666
+Sage Thrasher,4,0.5,0.75,0.6
+Black capped Vireo,5,1.0,0.6,0.75
+Blue headed Vireo,4,1.0,1.0,1.0
+Philadelphia Vireo,4,0.8,1.0,0.8888888888888888
+Red eyed Vireo,4,0.6,0.75,0.6666666666666666
+Warbling Vireo,5,0.6666666666666666,0.8,0.7272727272727273
+White eyed Vireo,4,1.0,0.75,0.8571428571428571
+Yellow throated Vireo,4,1.0,1.0,1.0
+Bay breasted Warbler,4,1.0,1.0,1.0
+Black and white Warbler,5,1.0,1.0,1.0
+Black throated Blue Warbler,5,0.8,0.8,0.8
+Blue winged Warbler,5,1.0,0.8,0.8888888888888888
+Canada Warbler,4,0.8,1.0,0.8888888888888888
+Cape May Warbler,4,1.0,1.0,1.0
+Cerulean Warbler,5,1.0,1.0,1.0
+Chestnut sided Warbler,5,0.75,0.6,0.6666666666666666
+Golden winged Warbler,4,1.0,1.0,1.0
+Hooded Warbler,5,0.75,0.6,0.6666666666666666
+Kentucky Warbler,5,1.0,1.0,1.0
+Magnolia Warbler,4,1.0,1.0,1.0
+Mourning Warbler,5,1.0,1.0,1.0
+Myrtle Warbler,5,0.8,0.8,0.8
+Nashville Warbler,4,0.8,1.0,0.8888888888888888
+Orange crowned Warbler,4,0.6666666666666666,0.5,0.5714285714285714
+Palm Warbler,4,0.6,0.75,0.6666666666666666
+Pine Warbler,5,0.8,0.8,0.8
+Prairie Warbler,5,1.0,1.0,1.0
+Prothonotary Warbler,4,1.0,1.0,1.0
+Swainson Warbler,4,0.5,0.75,0.6
+Tennessee Warbler,5,0.75,0.6,0.6666666666666666
+Wilson Warbler,5,0.8333333333333334,1.0,0.9090909090909091
+Worm eating Warbler,5,0.7142857142857143,1.0,0.8333333333333334
+Yellow Warbler,5,1.0,1.0,1.0
+Northern Waterthrush,4,0.42857142857142855,0.75,0.5454545454545454
+Louisiana Waterthrush,5,0.5,0.2,0.2857142857142857
+Bohemian Waxwing,4,0.6666666666666666,1.0,0.8
+Cedar Waxwing,5,1.0,0.6,0.75
+American Three toed Woodpecker,5,1.0,1.0,1.0
+Pileated Woodpecker,5,0.8333333333333334,1.0,0.9090909090909091
+Red bellied Woodpecker,4,1.0,1.0,1.0
+Red cockaded Woodpecker,4,1.0,1.0,1.0
+Red headed Woodpecker,5,1.0,0.8,0.8888888888888888
+Downy Woodpecker,5,1.0,1.0,1.0
+Bewick Wren,4,0.8,1.0,0.8888888888888888
+Cactus Wren,4,0.75,0.75,0.75
+Carolina Wren,5,1.0,0.6,0.75
+House Wren,4,0.8,1.0,0.8888888888888888
+Marsh Wren,4,0.6,0.75,0.6666666666666666
+Rock Wren,4,0.8,1.0,0.8888888888888888
+Winter Wren,5,0.8,0.8,0.8
+Common Yellowthroat,4,0.8,1.0,0.8888888888888888

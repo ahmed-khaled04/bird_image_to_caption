@@ -1,0 +1,9 @@
+{
+  "data_dir": "data/processed",
+  "runs_dir": "outputs/tables/transfer_runs",
+  "device": "cuda",
+  "test_run": "efficientnet_b0_tuned_20",
+  "checkpoints": {
+    "efficientnet_b0_tuned_20": "/content/drive/MyDrive/bird_caption_generator/models/efficientnet_b0_efficientnet_b0_tuned_20_20261101T171838097211Z_447a2e7fc69a4f978c0f84a57505b2f3_best.pth"
+  }
+}

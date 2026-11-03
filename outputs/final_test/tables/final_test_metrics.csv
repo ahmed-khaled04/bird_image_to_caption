@@ -1,0 +1,2 @@
+run,validation_accuracy,test_images,test_loss,test_accuracy,test_top5_accuracy,test_precision_macro,test_recall_macro,test_f1_macro
+efficientnet_b0_tuned_20,0.8095768374164811,5794,0.8623923830515045,0.7823610631687953,0.9466689678978253,0.7923204691778091,0.7831592131168,0.7816736952483292

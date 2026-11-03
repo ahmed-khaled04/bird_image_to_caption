@@ -1,0 +1,2 @@
+run,encoder,mode,best_epoch,images,accuracy,top5_accuracy,precision_macro,recall_macro,f1_macro,loss,trainable_params_M,total_params_M,train_minutes,checkpoint_path
+efficientnet_b0_tuned_20,efficientnet_b0,fine-tune,18,898,0.8095768374164811,0.9543429844097996,0.8203075396825397,0.80675,0.80030106005106,0.7527840331296347,4.263748,4.263748,18.458670162333327,/content/drive/MyDrive/bird_caption_generator/models/efficientnet_b0_efficientnet_b0_tuned_20_20261101T171838097211Z_447a2e7fc69a4f978c0f84a57505b2f3_best.pth

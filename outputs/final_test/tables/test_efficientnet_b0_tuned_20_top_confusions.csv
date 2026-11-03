@@ -1,0 +1,781 @@
+true_species,predicted_species,count
+Artic Tern,Common Tern,13
+American Crow,Fish Crow,11
+Loggerhead Shrike,Great Grey Shrike,11
+Chuck will Widow,Whip poor Will,11
+Forsters Tern,Common Tern,10
+California Gull,Western Gull,10
+Henslow Sparrow,Le Conte Sparrow,10
+California Gull,Herring Gull,8
+Pomarine Jaeger,Long tailed Jaeger,8
+Glaucous winged Gull,Herring Gull,8
+Caspian Tern,Common Tern,8
+Western Wood Pewee,Olive sided Flycatcher,8
+Elegant Tern,Caspian Tern,8
+Common Tern,Artic Tern,8
+Tree Sparrow,House Sparrow,7
+Acadian Flycatcher,Least Flycatcher,7
+Pelagic Cormorant,Brandt Cormorant,7
+Common Raven,Fish Crow,7
+Louisiana Waterthrush,Northern Waterthrush,7
+Herring Gull,Western Gull,6
+Ring billed Gull,Herring Gull,6
+Ringed Kingfisher,Belted Kingfisher,6
+Anna Hummingbird,Ruby throated Hummingbird,6
+Yellow bellied Flycatcher,Least Flycatcher,6
+Brewer Blackbird,Shiny Cowbird,6
+Clay colored Sparrow,Brewer Sparrow,6
+Mallard,Gadwall,6
+Great Grey Shrike,Loggerhead Shrike,6
+Western Wood Pewee,Least Flycatcher,5
+Common Tern,Forsters Tern,5
+Henslow Sparrow,Baird Sparrow,5
+Common Raven,American Crow,5
+California Gull,Ring billed Gull,5
+Eared Grebe,Horned Grebe,5
+Western Gull,Herring Gull,5
+Ruby throated Hummingbird,Anna Hummingbird,5
+Scarlet Tanager,Summer Tanager,5
+Nighthawk,Whip poor Will,5
+Fish Crow,Shiny Cowbird,5
+Nelson Sharp tailed Sparrow,Le Conte Sparrow,5
+Yellow Warbler,Wilson Warbler,4
+Hooded Warbler,Wilson Warbler,4
+Warbling Vireo,Red eyed Vireo,4
+Brandt Cormorant,Pelagic Cormorant,4
+Yellow billed Cuckoo,Black billed Cuckoo,4
+Warbling Vireo,Philadelphia Vireo,4
+Black billed Cuckoo,Yellow billed Cuckoo,4
+Sayornis,Dark eyed Junco,4
+Shiny Cowbird,Boat tailed Grackle,4
+Forsters Tern,Artic Tern,4
+American Crow,Common Raven,4
+American Crow,Shiny Cowbird,4
+Marsh Wren,Bewick Wren,4
+Tennessee Warbler,Orange crowned Warbler,4
+Ring billed Gull,Ivory Gull,4
+Caspian Tern,Elegant Tern,4
+Savannah Sparrow,Song Sparrow,4
+Brewer Blackbird,Rusty Blackbird,4
+Barn Swallow,Cliff Swallow,4
+Cliff Swallow,Barn Swallow,4
+Anna Hummingbird,Rufous Hummingbird,4
+Savannah Sparrow,Vesper Sparrow,4
+House Sparrow,Least Flycatcher,3
+Chipping Sparrow,Tree Sparrow,3
+Song Sparrow,Lincoln Sparrow,3
+Pine Warbler,Yellow throated Vireo,3
+Prothonotary Warbler,Wilson Warbler,3
+Long tailed Jaeger,Pomarine Jaeger,3
+Fish Crow,Boat tailed Grackle,3
+Fish Crow,American Crow,3
+Swainson Warbler,Worm eating Warbler,3
+Belted Kingfisher,Ringed Kingfisher,3
+Rufous Hummingbird,Ruby throated Hummingbird,3
+Olive sided Flycatcher,Western Wood Pewee,3
+Black Tern,Long tailed Jaeger,3
+Cape May Warbler,Prairie Warbler,3
+House Sparrow,Harris Sparrow,3
+Brewer Sparrow,Clay colored Sparrow,3
+Western Gull,California Gull,3
+Boat tailed Grackle,Brewer Blackbird,3
+Red eyed Vireo,Swainson Warbler,3
+Slaty backed Gull,Western Gull,3
+Boat tailed Grackle,Shiny Cowbird,3
+Boat tailed Grackle,Cape Glossy Starling,3
+Black Tern,Artic Tern,3
+White necked Raven,Groove billed Ani,3
+Savannah Sparrow,Lincoln Sparrow,3
+Glaucous winged Gull,Western Gull,3
+Green Kingfisher,Ringed Kingfisher,3
+Marsh Wren,Carolina Wren,3
+Pelagic Cormorant,Red faced Cormorant,3
+Cedar Waxwing,Bohemian Waxwing,3
+Red cockaded Woodpecker,American Three toed Woodpecker,3
+Red headed Woodpecker,Red bellied Woodpecker,3
+Laysan Albatross,Sooty Albatross,3
+Sage Thrasher,American Pipit,3
+Black footed Albatross,Pomarine Jaeger,3
+Rusty Blackbird,Shiny Cowbird,3
+Black footed Albatross,Sooty Albatross,3
+Brewer Blackbird,Bronzed Cowbird,3
+Brewer Blackbird,Boat tailed Grackle,3
+Carolina Wren,House Wren,3
+Pied Kingfisher,Belted Kingfisher,2
+Boat tailed Grackle,Blue Jay,2
+Orchard Oriole,Baltimore Oriole,2
+Philadelphia Vireo,Orange crowned Warbler,2
+Hooded Oriole,Scott Oriole,2
+Song Sparrow,Henslow Sparrow,2
+Blue Grosbeak,Indigo Bunting,2
+House Wren,Carolina Wren,2
+Brown Thrasher,House Wren,2
+Mockingbird,Louisiana Waterthrush,2
+Green tailed Towhee,Worm eating Warbler,2
+California Gull,Glaucous winged Gull,2
+Yellow breasted Chat,Canada Warbler,2
+Orchard Oriole,Hooded Oriole,2
+Le Conte Sparrow,Clay colored Sparrow,2
+Blue winged Warbler,Yellow headed Blackbird,2
+Le Conte Sparrow,Lincoln Sparrow,2
+Bay breasted Warbler,Worm eating Warbler,2
+Yellow throated Vireo,Pine Warbler,2
+Yellow throated Vireo,White eyed Vireo,2
+Frigatebird,Long tailed Jaeger,2
+Red eyed Vireo,Tennessee Warbler,2
+Frigatebird,Black Tern,2
+Yellow bellied Flycatcher,Acadian Flycatcher,2
+Northern Fulmar,Ivory Gull,2
+Gadwall,Pacific Loon,2
+Warbling Vireo,Least Flycatcher,2
+Seaside Sparrow,Nelson Sharp tailed Sparrow,2
+Bohemian Waxwing,Cedar Waxwing,2
+Pomarine Jaeger,Black footed Albatross,2
+Yellow throated Vireo,American Goldfinch,2
+Bank Swallow,Cliff Swallow,2
+Long tailed Jaeger,Ivory Gull,2
+Bank Swallow,Gray Kingbird,2
+Rufous Hummingbird,Anna Hummingbird,2
+Horned Lark,American Pipit,2
+Red winged Blackbird,American Redstart,2
+Rusty Blackbird,Brewer Blackbird,2
+Long tailed Jaeger,Nighthawk,2
+Western Gull,Red legged Kittiwake,2
+Long tailed Jaeger,Bank Swallow,2
+Pacific Loon,Western Grebe,2
+Rusty Blackbird,Boat tailed Grackle,2
+Bewick Wren,Marsh Wren,2
+Bewick Wren,Carolina Wren,2
+Rhinoceros Auklet,Pelagic Cormorant,2
+Least Tern,Forsters Tern,2
+Bewick Wren,Swainson Warbler,2
+Indigo Bunting,Blue Grosbeak,2
+Painted Bunting,Nashville Warbler,2
+Common Tern,Least Tern,2
+Vesper Sparrow,Lincoln Sparrow,2
+Elegant Tern,Common Tern,2
+Elegant Tern,Forsters Tern,2
+Mockingbird,Gray Kingbird,2
+Rhinoceros Auklet,Eared Grebe,2
+Mockingbird,American Pipit,2
+Forsters Tern,Caspian Tern,2
+Glaucous winged Gull,Northern Fulmar,2
+Forsters Tern,Least Tern,2
+Least Tern,Elegant Tern,2
+Gray Catbird,American Pipit,2
+Hooded Merganser,Gadwall,2
+Tennessee Warbler,Worm eating Warbler,2
+Palm Warbler,Prairie Warbler,2
+Olive sided Flycatcher,Sayornis,2
+Fish Crow,Bronzed Cowbird,2
+Shiny Cowbird,American Crow,2
+Shiny Cowbird,Rusty Blackbird,2
+Shiny Cowbird,Brewer Blackbird,2
+White necked Raven,Fish Crow,2
+Least Flycatcher,Sayornis,2
+Fish Crow,Common Raven,2
+Orange crowned Warbler,Pine Warbler,2
+Least Flycatcher,Yellow bellied Flycatcher,2
+Least Flycatcher,Acadian Flycatcher,2
+Bronzed Cowbird,Shiny Cowbird,2
+Common Raven,Shiny Cowbird,2
+Brewer Sparrow,American Pipit,2
+Whip poor Will,Chuck will Widow,2
+Orange crowned Warbler,Palm Warbler,2
+Field Sparrow,Clay colored Sparrow,2
+Field Sparrow,Tree Sparrow,2
+Scissor tailed Flycatcher,Elegant Tern,2
+Sayornis,Olive sided Flycatcher,2
+House Wren,Winter Wren,2
+Yellow Warbler,Pine Warbler,2
+Baird Sparrow,Le Conte Sparrow,2
+Baird Sparrow,Vesper Sparrow,2
+Grasshopper Sparrow,Vesper Sparrow,2
+Shiny Cowbird,American Pipit,2
+Black throated Sparrow,Mockingbird,2
+Brown Creeper,White crowned Sparrow,2
+Tennessee Warbler,Yellow throated Vireo,2
+Vesper Sparrow,Song Sparrow,1
+Field Sparrow,Dark eyed Junco,1
+Field Sparrow,Lincoln Sparrow,1
+White throated Sparrow,White crowned Sparrow,1
+White throated Sparrow,Lincoln Sparrow,1
+Vesper Sparrow,House Sparrow,1
+White throated Sparrow,Baird Sparrow,1
+Field Sparrow,Chipping Sparrow,1
+White crowned Sparrow,Bewick Wren,1
+Common Yellowthroat,Yellow breasted Chat,1
+Vesper Sparrow,Harris Sparrow,1
+White crowned Sparrow,Great Grey Shrike,1
+White crowned Sparrow,Black throated Sparrow,1
+Field Sparrow,American Pipit,1
+Field Sparrow,Brewer Sparrow,1
+White crowned Sparrow,Field Sparrow,1
+Vesper Sparrow,Marsh Wren,1
+Barn Swallow,Cedar Waxwing,1
+Barn Swallow,Tree Swallow,1
+House Wren,Mockingbird,1
+House Wren,Chipping Sparrow,1
+Barn Swallow,Orchard Oriole,1
+Barn Swallow,Florida Jay,1
+House Wren,Bewick Wren,1
+Barn Swallow,Frigatebird,1
+Clay colored Sparrow,Grasshopper Sparrow,1
+Bank Swallow,Marsh Wren,1
+Bank Swallow,Black and white Warbler,1
+Common Yellowthroat,Nashville Warbler,1
+Bank Swallow,Artic Tern,1
+House Sparrow,Dark eyed Junco,1
+Clay colored Sparrow,Le Conte Sparrow,1
+Clay colored Sparrow,Lincoln Sparrow,1
+Bank Swallow,Black throated Sparrow,1
+Common Yellowthroat,American Goldfinch,1
+Bank Swallow,Sayornis,1
+Bank Swallow,Mockingbird,1
+Bank Swallow,Rose breasted Grosbeak,1
+Bank Swallow,Black footed Albatross,1
+Cape Glossy Starling,Bronzed Cowbird,1
+House Sparrow,Brown Thrasher,1
+House Sparrow,Bewick Wren,1
+House Sparrow,Rock Wren,1
+Cape Glossy Starling,Indigo Bunting,1
+Clay colored Sparrow,Harris Sparrow,1
+Grasshopper Sparrow,Harris Sparrow,1
+Grasshopper Sparrow,Henslow Sparrow,1
+Seaside Sparrow,House Sparrow,1
+Seaside Sparrow,Whip poor Will,1
+Cliff Swallow,Lazuli Bunting,1
+Marsh Wren,Great Grey Shrike,1
+Marsh Wren,Nashville Warbler,1
+Grasshopper Sparrow,Le Conte Sparrow,1
+Savannah Sparrow,Le Conte Sparrow,1
+Nelson Sharp tailed Sparrow,Seaside Sparrow,1
+Nelson Sharp tailed Sparrow,Savannah Sparrow,1
+Nelson Sharp tailed Sparrow,Henslow Sparrow,1
+Grasshopper Sparrow,Lincoln Sparrow,1
+Nelson Sharp tailed Sparrow,American Pipit,1
+Fox Sparrow,Rusty Blackbird,1
+Grasshopper Sparrow,Nelson Sharp tailed Sparrow,1
+Lincoln Sparrow,Song Sparrow,1
+Marsh Wren,Winter Wren,1
+Grasshopper Sparrow,White crowned Sparrow,1
+Harris Sparrow,Ovenbird,1
+Rock Wren,Belted Kingfisher,1
+Lincoln Sparrow,Le Conte Sparrow,1
+Le Conte Sparrow,Nelson Sharp tailed Sparrow,1
+Rock Wren,Swainson Warbler,1
+Le Conte Sparrow,Henslow Sparrow,1
+Harris Sparrow,Song Sparrow,1
+Rock Wren,House Sparrow,1
+Henslow Sparrow,Lincoln Sparrow,1
+Rock Wren,American Pipit,1
+Henslow Sparrow,Field Sparrow,1
+Lincoln Sparrow,Vesper Sparrow,1
+Field Sparrow,Song Sparrow,1
+Tree Sparrow,Golden winged Warbler,1
+Winter Wren,Rock Wren,1
+Fox Sparrow,Least Auklet,1
+Fox Sparrow,Harris Sparrow,1
+Fox Sparrow,Song Sparrow,1
+Fox Sparrow,White throated Sparrow,1
+Fox Sparrow,Brown Thrasher,1
+Tree Sparrow,White crowned Sparrow,1
+Fox Sparrow,Sage Thrasher,1
+Tree Sparrow,Harris Sparrow,1
+Winter Wren,House Wren,1
+Winter Wren,Carolina Wren,1
+Tree Sparrow,Field Sparrow,1
+Grasshopper Sparrow,Brewer Sparrow,1
+Tree Sparrow,Brewer Sparrow,1
+Tree Sparrow,Brown Creeper,1
+Song Sparrow,Savannah Sparrow,1
+House Wren,Rock Wren,1
+Winter Wren,Rusty Blackbird,1
+Song Sparrow,Fox Sparrow,1
+Fox Sparrow,Northern Waterthrush,1
+Song Sparrow,House Sparrow,1
+Grasshopper Sparrow,American Pipit,1
+Song Sparrow,Chipping Sparrow,1
+Song Sparrow,Brewer Sparrow,1
+Seaside Sparrow,Vesper Sparrow,1
+Seaside Sparrow,Song Sparrow,1
+Seaside Sparrow,Savannah Sparrow,1
+Grasshopper Sparrow,Baird Sparrow,1
+House Wren,Marsh Wren,1
+Cape May Warbler,Magnolia Warbler,1
+Northern Waterthrush,Henslow Sparrow,1
+Cerulean Warbler,White breasted Nuthatch,1
+Chestnut sided Warbler,Philadelphia Vireo,1
+Chestnut sided Warbler,Downy Woodpecker,1
+Golden winged Warbler,Hooded Oriole,1
+Golden winged Warbler,Hooded Warbler,1
+Hooded Warbler,Yellow breasted Chat,1
+Black Tern,Horned Lark,1
+Hooded Warbler,Worm eating Warbler,1
+Kentucky Warbler,Yellow throated Vireo,1
+Kentucky Warbler,Blue winged Warbler,1
+Magnolia Warbler,Prairie Warbler,1
+Mourning Warbler,Yellow bellied Flycatcher,1
+Mourning Warbler,Canada Warbler,1
+Mourning Warbler,Kentucky Warbler,1
+Mourning Warbler,Orange crowned Warbler,1
+Hooded Warbler,Orange crowned Warbler,1
+White eyed Vireo,Chestnut sided Warbler,1
+White eyed Vireo,Kentucky Warbler,1
+White eyed Vireo,Palm Warbler,1
+Yellow throated Vireo,Yellow breasted Chat,1
+Yellow throated Vireo,Philadelphia Vireo,1
+Yellow throated Vireo,Warbling Vireo,1
+Yellow throated Vireo,Wilson Warbler,1
+Bay breasted Warbler,Yellow throated Vireo,1
+Cape May Warbler,Pelagic Cormorant,1
+Black and white Warbler,Pied Kingfisher,1
+Blue winged Warbler,Yellow breasted Chat,1
+Northern Waterthrush,Louisiana Waterthrush,1
+Blue winged Warbler,Blue headed Vireo,1
+Blue winged Warbler,Hooded Warbler,1
+Blue winged Warbler,Prothonotary Warbler,1
+Canada Warbler,Kentucky Warbler,1
+Canada Warbler,Tennessee Warbler,1
+Bay breasted Warbler,Pine Warbler,1
+Palm Warbler,Louisiana Waterthrush,1
+Pine Warbler,Least Flycatcher,1
+Pine Warbler,Blue headed Vireo,1
+Wilson Warbler,Hooded Warbler,1
+Pine Warbler,Kentucky Warbler,1
+Pine Warbler,Orange crowned Warbler,1
+Pine Warbler,Yellow Warbler,1
+Prairie Warbler,Magnolia Warbler,1
+Mourning Warbler,Tennessee Warbler,1
+Wilson Warbler,Yellow throated Vireo,1
+Wilson Warbler,American Goldfinch,1
+Swainson Warbler,House Wren,1
+Tennessee Warbler,Green tailed Towhee,1
+Tennessee Warbler,Blue headed Vireo,1
+Tennessee Warbler,Philadelphia Vireo,1
+Tennessee Warbler,Warbling Vireo,1
+Tennessee Warbler,Chestnut sided Warbler,1
+Swainson Warbler,Philadelphia Vireo,1
+Mourning Warbler,Common Yellowthroat,1
+Myrtle Warbler,Least Flycatcher,1
+Myrtle Warbler,Ovenbird,1
+Myrtle Warbler,Harris Sparrow,1
+Yellow Warbler,Hooded Warbler,1
+Myrtle Warbler,Kentucky Warbler,1
+Myrtle Warbler,Magnolia Warbler,1
+Nashville Warbler,Yellow breasted Chat,1
+Worm eating Warbler,Ovenbird,1
+Orange crowned Warbler,Philadelphia Vireo,1
+Orange crowned Warbler,White eyed Vireo,1
+Orange crowned Warbler,Wilson Warbler,1
+Orange crowned Warbler,Worm eating Warbler,1
+Orange crowned Warbler,Common Yellowthroat,1
+Palm Warbler,Least Flycatcher,1
+Palm Warbler,Field Sparrow,1
+Palm Warbler,Henslow Sparrow,1
+Nashville Warbler,House Wren,1
+Cactus Wren,Nighthawk,1
+Black Tern,Rufous Hummingbird,1
+Cactus Wren,Pied Kingfisher,1
+Black Tern,Pomarine Jaeger,1
+Black Tern,Belted Kingfisher,1
+Cactus Wren,Northern Flicker,1
+Black Tern,White breasted Nuthatch,1
+Black Tern,Caspian Tern,1
+White eyed Vireo,Philadelphia Vireo,1
+Black Tern,Forsters Tern,1
+Black Tern,Least Tern,1
+Bewick Wren,Northern Waterthrush,1
+Bewick Wren,Tennessee Warbler,1
+Bewick Wren,Lincoln Sparrow,1
+Caspian Tern,Forsters Tern,1
+Common Tern,Red legged Kittiwake,1
+Common Tern,Caspian Tern,1
+Black Tern,Common Tern,1
+Cliff Swallow,Pine Grosbeak,1
+Cliff Swallow,Belted Kingfisher,1
+Cliff Swallow,Nelson Sharp tailed Sparrow,1
+Carolina Wren,Marsh Wren,1
+Cliff Swallow,Bay breasted Warbler,1
+Tree Swallow,Pomarine Jaeger,1
+Tree Swallow,Gray Kingbird,1
+Tree Swallow,Black throated Sparrow,1
+Black Tern,Fish Crow,1
+Tree Swallow,Black throated Blue Warbler,1
+Scarlet Tanager,Cardinal,1
+Scarlet Tanager,Vermilion Flycatcher,1
+Summer Tanager,Cardinal,1
+Summer Tanager,Purple Finch,1
+Summer Tanager,Scarlet Tanager,1
+Carolina Wren,Bewick Wren,1
+Black Tern,Shiny Cowbird,1
+Tree Swallow,Bank Swallow,1
+Philadelphia Vireo,Warbling Vireo,1
+Philadelphia Vireo,White eyed Vireo,1
+Philadelphia Vireo,Tennessee Warbler,1
+Pileated Woodpecker,Red headed Woodpecker,1
+Red eyed Vireo,Clay colored Sparrow,1
+Red eyed Vireo,Philadelphia Vireo,1
+Red eyed Vireo,Warbling Vireo,1
+American Three toed Woodpecker,Black throated Sparrow,1
+Bewick Wren,Black throated Sparrow,1
+Red eyed Vireo,Worm eating Warbler,1
+Warbling Vireo,Sayornis,1
+Warbling Vireo,Clay colored Sparrow,1
+Bohemian Waxwing,Sooty Albatross,1
+Louisiana Waterthrush,Fox Sparrow,1
+Warbling Vireo,Bay breasted Warbler,1
+Warbling Vireo,House Wren,1
+White eyed Vireo,Yellow breasted Chat,1
+American Three toed Woodpecker,Western Meadowlark,1
+Elegant Tern,Herring Gull,1
+Bewick Wren,Mockingbird,1
+Forsters Tern,Long tailed Jaeger,1
+Bewick Wren,Rusty Blackbird,1
+Downy Woodpecker,American Three toed Woodpecker,1
+Red cockaded Woodpecker,Downy Woodpecker,1
+Green tailed Towhee,Palm Warbler,1
+Brown Thrasher,Northern Flicker,1
+Philadelphia Vireo,Blue headed Vireo,1
+Clay colored Sparrow,Baird Sparrow,1
+Sage Thrasher,Fox Sparrow,1
+Sage Thrasher,Seaside Sparrow,1
+Sage Thrasher,Louisiana Waterthrush,1
+Black capped Vireo,Blue headed Vireo,1
+Blue headed Vireo,Magnolia Warbler,1
+Blue headed Vireo,Pileated Woodpecker,1
+Philadelphia Vireo,Yellow breasted Chat,1
+Brown Thrasher,Lincoln Sparrow,1
+Least Flycatcher,Gray Kingbird,1
+Least Flycatcher,Mockingbird,1
+Least Flycatcher,Western Wood Pewee,1
+Least Flycatcher,Blue headed Vireo,1
+Least Flycatcher,Philadelphia Vireo,1
+Least Flycatcher,Swainson Warbler,1
+Olive sided Flycatcher,Horned Lark,1
+Olive sided Flycatcher,Seaside Sparrow,1
+Olive sided Flycatcher,Sage Thrasher,1
+Common Yellowthroat,Philadelphia Vireo,1
+Olive sided Flycatcher,Myrtle Warbler,1
+Scissor tailed Flycatcher,Yellow billed Cuckoo,1
+Scissor tailed Flycatcher,Gray Kingbird,1
+Scissor tailed Flycatcher,Sayornis,1
+Vermilion Flycatcher,Cardinal,1
+Vermilion Flycatcher,Purple Finch,1
+Vermilion Flycatcher,Cliff Swallow,1
+Yellow bellied Flycatcher,Yellow breasted Chat,1
+Yellow bellied Flycatcher,Mangrove Cuckoo,1
+Olive sided Flycatcher,Blue headed Vireo,1
+Yellow billed Cuckoo,White eyed Vireo,1
+Yellow billed Cuckoo,Swainson Warbler,1
+Yellow billed Cuckoo,Bohemian Waxwing,1
+Yellow billed Cuckoo,Cedar Waxwing,1
+Gray crowned Rosy Finch,Ringed Kingfisher,1
+Gray crowned Rosy Finch,Fox Sparrow,1
+Gray crowned Rosy Finch,Swainson Warbler,1
+Purple Finch,Pine Grosbeak,1
+Purple Finch,Bay breasted Warbler,1
+Great Crested Flycatcher,Mourning Warbler,1
+Acadian Flycatcher,Bobolink,1
+Acadian Flycatcher,Yellow bellied Flycatcher,1
+Acadian Flycatcher,Ovenbird,1
+Acadian Flycatcher,Western Wood Pewee,1
+Acadian Flycatcher,White eyed Vireo,1
+Acadian Flycatcher,Tennessee Warbler,1
+Great Crested Flycatcher,Olive sided Flycatcher,1
+Great Crested Flycatcher,Yellow bellied Flycatcher,1
+Great Crested Flycatcher,Tropical Kingbird,1
+Great Crested Flycatcher,Sayornis,1
+Purple Finch,Carolina Wren,1
+American Goldfinch,Yellow throated Vireo,1
+American Goldfinch,Pine Warbler,1
+American Goldfinch,Wilson Warbler,1
+European Goldfinch,House Sparrow,1
+Boat tailed Grackle,Rusty Blackbird,1
+Boat tailed Grackle,Yellow headed Blackbird,1
+Boat tailed Grackle,Brown Thrasher,1
+Eared Grebe,Brandt Cormorant,1
+Eared Grebe,Pelagic Cormorant,1
+Yellow bellied Flycatcher,Tropical Kingbird,1
+Horned Grebe,Eared Grebe,1
+Horned Grebe,Pied billed Grebe,1
+Horned Grebe,Western Grebe,1
+Horned Grebe,Red breasted Merganser,1
+Pied billed Grebe,Horned Grebe,1
+Blue Grosbeak,Lazuli Bunting,1
+Blue Grosbeak,Painted Bunting,1
+Evening Grosbeak,Hooded Oriole,1
+Evening Grosbeak,White crowned Sparrow,1
+Evening Grosbeak,Myrtle Warbler,1
+Eared Grebe,Pied billed Grebe,1
+Yellow bellied Flycatcher,Western Wood Pewee,1
+Yellow bellied Flycatcher,Blue headed Vireo,1
+Yellow bellied Flycatcher,Blue winged Warbler,1
+Yellow bellied Flycatcher,Chestnut sided Warbler,1
+Yellow bellied Flycatcher,Nashville Warbler,1
+Yellow bellied Flycatcher,Palm Warbler,1
+Yellow bellied Flycatcher,Pine Warbler,1
+Yellow bellied Flycatcher,Worm eating Warbler,1
+Frigatebird,Brandt Cormorant,1
+Gadwall,Black Tern,1
+Frigatebird,Pomarine Jaeger,1
+Frigatebird,Brown Pelican,1
+Frigatebird,Bank Swallow,1
+Northern Fulmar,Sooty Albatross,1
+Northern Fulmar,Rhinoceros Auklet,1
+Northern Fulmar,Rufous Hummingbird,1
+Northern Fulmar,Long tailed Jaeger,1
+Northern Fulmar,Pomarine Jaeger,1
+Gadwall,Mallard,1
+Gadwall,Hooded Merganser,1
+Frigatebird,Scissor tailed Flycatcher,1
+Rhinoceros Auklet,Western Grebe,1
+Brewer Blackbird,Yellow headed Blackbird,1
+Brewer Blackbird,Bobolink,1
+Brewer Blackbird,Cape Glossy Starling,1
+Red winged Blackbird,Brewer Blackbird,1
+Red winged Blackbird,Bronzed Cowbird,1
+Rusty Blackbird,Sooty Albatross,1
+Rusty Blackbird,Fish Crow,1
+Rusty Blackbird,Blue Grosbeak,1
+Yellow billed Cuckoo,Warbling Vireo,1
+Yellow headed Blackbird,Shiny Cowbird,1
+Bobolink,Hooded Oriole,1
+Bobolink,Bay breasted Warbler,1
+Indigo Bunting,Boat tailed Grackle,1
+Lazuli Bunting,Blue Grosbeak,1
+Painted Bunting,Pine Warbler,1
+Cardinal,House Sparrow,1
+Gray Catbird,American Crow,1
+Gray Catbird,Least Flycatcher,1
+Rusty Blackbird,Sage Thrasher,1
+Black footed Albatross,Crested Auklet,1
+Black footed Albatross,Rhinoceros Auklet,1
+Laysan Albatross,Black footed Albatross,1
+Laysan Albatross,Pelagic Cormorant,1
+Laysan Albatross,Ivory Gull,1
+Laysan Albatross,Forsters Tern,1
+Laysan Albatross,Winter Wren,1
+Sooty Albatross,Northern Fulmar,1
+Groove billed Ani,Brewer Blackbird,1
+Rhinoceros Auklet,Horned Grebe,1
+Groove billed Ani,Common Raven,1
+Groove billed Ani,Sage Thrasher,1
+Crested Auklet,Rhinoceros Auklet,1
+Crested Auklet,Red faced Cormorant,1
+Crested Auklet,Horned Puffin,1
+Crested Auklet,Swainson Warbler,1
+Least Auklet,Parakeet Auklet,1
+Least Auklet,Pigeon Guillemot,1
+Parakeet Auklet,Crested Auklet,1
+Rhinoceros Auklet,Crested Auklet,1
+Groove billed Ani,Bobolink,1
+Brown Creeper,Rock Wren,1
+American Crow,Bronzed Cowbird,1
+American Crow,Boat tailed Grackle,1
+Fish Crow,Groove billed Ani,1
+Fish Crow,Red winged Blackbird,1
+Fish Crow,Gray Catbird,1
+Fish Crow,Brandt Cormorant,1
+Black billed Cuckoo,Summer Tanager,1
+Black billed Cuckoo,Warbling Vireo,1
+Gray Catbird,Mockingbird,1
+Mangrove Cuckoo,Black billed Cuckoo,1
+Mangrove Cuckoo,Great Crested Flycatcher,1
+Mangrove Cuckoo,Rufous Hummingbird,1
+Mangrove Cuckoo,Horned Puffin,1
+Mangrove Cuckoo,Artic Tern,1
+Mangrove Cuckoo,Canada Warbler,1
+Mangrove Cuckoo,Prothonotary Warbler,1
+Mangrove Cuckoo,Tennessee Warbler,1
+Yellow billed Cuckoo,Olive sided Flycatcher,1
+Yellow billed Cuckoo,Elegant Tern,1
+Black billed Cuckoo,Swainson Warbler,1
+Yellow breasted Chat,Yellow throated Vireo,1
+Eastern Towhee,Brown Thrasher,1
+Eastern Towhee,Bewick Wren,1
+Chuck will Widow,Nighthawk,1
+Brandt Cormorant,Black footed Albatross,1
+Brandt Cormorant,Brewer Blackbird,1
+Brandt Cormorant,Chuck will Widow,1
+Brandt Cormorant,Red faced Cormorant,1
+Brandt Cormorant,Fish Crow,1
+Brown Creeper,Red cockaded Woodpecker,1
+Red faced Cormorant,Brandt Cormorant,1
+Red faced Cormorant,Pelagic Cormorant,1
+Red faced Cormorant,Forsters Tern,1
+Pelagic Cormorant,Fish Crow,1
+Bronzed Cowbird,Groove billed Ani,1
+Bronzed Cowbird,Rusty Blackbird,1
+Shiny Cowbird,Groove billed Ani,1
+Shiny Cowbird,Fish Crow,1
+Shiny Cowbird,Clark Nutcracker,1
+Brown Creeper,Grasshopper Sparrow,1
+Brandt Cormorant,Pigeon Guillemot,1
+Scott Oriole,Philadelphia Vireo,1
+Scott Oriole,Orange crowned Warbler,1
+Scott Oriole,Pine Warbler,1
+Ovenbird,Savannah Sparrow,1
+Ovenbird,Brown Thrasher,1
+Ovenbird,Swainson Warbler,1
+Ovenbird,Rock Wren,1
+Brown Pelican,Gadwall,1
+Brown Pelican,Black Tern,1
+Pine Grosbeak,Summer Tanager,1
+White Pelican,Elegant Tern,1
+Western Wood Pewee,Acadian Flycatcher,1
+Western Wood Pewee,Dark eyed Junco,1
+Western Wood Pewee,Gray Kingbird,1
+Western Wood Pewee,Sayornis,1
+Western Wood Pewee,Bank Swallow,1
+Western Wood Pewee,Philadelphia Vireo,1
+Western Wood Pewee,White eyed Vireo,1
+Western Wood Pewee,Rock Wren,1
+White Pelican,Ivory Gull,1
+Mockingbird,Gray Catbird,1
+Mockingbird,Olive sided Flycatcher,1
+Mockingbird,Great Grey Shrike,1
+Mockingbird,Cerulean Warbler,1
+Nighthawk,Pied Kingfisher,1
+Nighthawk,Cactus Wren,1
+Nighthawk,Marsh Wren,1
+Clark Nutcracker,Sooty Albatross,1
+Clark Nutcracker,Ivory Gull,1
+Orchard Oriole,Cactus Wren,1
+White breasted Nuthatch,Black and white Warbler,1
+Baltimore Oriole,American Redstart,1
+Baltimore Oriole,Pine Warbler,1
+Hooded Oriole,Hooded Warbler,1
+Hooded Oriole,Pine Warbler,1
+Hooded Oriole,Prothonotary Warbler,1
+Orchard Oriole,Yellow headed Blackbird,1
+Orchard Oriole,Eastern Towhee,1
+Orchard Oriole,White breasted Kingfisher,1
+Orchard Oriole,Bay breasted Warbler,1
+Clark Nutcracker,Florida Jay,1
+Loggerhead Shrike,Horned Lark,1
+Loggerhead Shrike,Golden winged Warbler,1
+Great Grey Shrike,House Sparrow,1
+Great Grey Shrike,Bank Swallow,1
+Baird Sparrow,Henslow Sparrow,1
+Black throated Sparrow,Black Tern,1
+Black throated Sparrow,Blue headed Vireo,1
+Brewer Sparrow,Gray Catbird,1
+Brewer Sparrow,Grasshopper Sparrow,1
+Sayornis,Bronzed Cowbird,1
+Brewer Sparrow,Lincoln Sparrow,1
+Brewer Sparrow,Vesper Sparrow,1
+Chipping Sparrow,Lazuli Bunting,1
+Chipping Sparrow,Harris Sparrow,1
+Chipping Sparrow,Le Conte Sparrow,1
+Chipping Sparrow,Lincoln Sparrow,1
+Chipping Sparrow,Seaside Sparrow,1
+Chipping Sparrow,White crowned Sparrow,1
+Chipping Sparrow,White throated Sparrow,1
+Clay colored Sparrow,Gray Kingbird,1
+Brewer Sparrow,Harris Sparrow,1
+Sayornis,Acadian Flycatcher,1
+Sayornis,Least Flycatcher,1
+Sayornis,Mockingbird,1
+American Pipit,Ovenbird,1
+American Pipit,Lincoln Sparrow,1
+American Pipit,Savannah Sparrow,1
+American Pipit,Song Sparrow,1
+American Pipit,Vesper Sparrow,1
+American Pipit,Sage Thrasher,1
+Loggerhead Shrike,Gray Kingbird,1
+Horned Puffin,Pigeon Guillemot,1
+Horned Puffin,Elegant Tern,1
+Horned Puffin,Pileated Woodpecker,1
+Common Raven,Groove billed Ani,1
+White necked Raven,Pelagic Cormorant,1
+White necked Raven,Nighthawk,1
+White necked Raven,Common Raven,1
+American Redstart,Baltimore Oriole,1
+American Redstart,Blue headed Vireo,1
+American Redstart,White eyed Vireo,1
+Whip poor Will,Nighthawk,1
+Ring billed Gull,California Gull,1
+Ring billed Gull,Glaucous winged Gull,1
+Ring billed Gull,Slaty backed Gull,1
+Ring billed Gull,Elegant Tern,1
+Ring billed Gull,Cactus Wren,1
+Slaty backed Gull,Northern Fulmar,1
+Slaty backed Gull,Glaucous winged Gull,1
+Slaty backed Gull,Ivory Gull,1
+Slaty backed Gull,Ring billed Gull,1
+Red breasted Merganser,Western Gull,1
+Western Gull,Ring billed Gull,1
+Western Gull,Slaty backed Gull,1
+Anna Hummingbird,Acadian Flycatcher,1
+Ruby throated Hummingbird,Rufous Hummingbird,1
+Ruby throated Hummingbird,Tennessee Warbler,1
+Long tailed Jaeger,Rhinoceros Auklet,1
+Long tailed Jaeger,Northern Fulmar,1
+Long tailed Jaeger,Ring billed Gull,1
+Long tailed Jaeger,Slaty backed Gull,1
+Long tailed Jaeger,Black Tern,1
+Slaty backed Gull,Least Tern,1
+Pigeon Guillemot,Sooty Albatross,1
+Pigeon Guillemot,Parakeet Auklet,1
+Pigeon Guillemot,Rhinoceros Auklet,1
+Pigeon Guillemot,Pelagic Cormorant,1
+Pigeon Guillemot,Hooded Merganser,1
+Pigeon Guillemot,Red breasted Merganser,1
+California Gull,Slaty backed Gull,1
+California Gull,White Pelican,1
+California Gull,Least Tern,1
+Ivory Gull,Herring Gull,1
+Glaucous winged Gull,Ring billed Gull,1
+Glaucous winged Gull,Red legged Kittiwake,1
+Glaucous winged Gull,Forsters Tern,1
+Heermann Gull,Herring Gull,1
+Heermann Gull,Ring billed Gull,1
+Heermann Gull,American Pipit,1
+Herring Gull,Ring billed Gull,1
+Herring Gull,Slaty backed Gull,1
+Herring Gull,Pomarine Jaeger,1
+Herring Gull,Common Tern,1
+Glaucous winged Gull,Ivory Gull,1
+Ringed Kingfisher,Scissor tailed Flycatcher,1
+Ringed Kingfisher,Green Kingfisher,1
+White breasted Kingfisher,Yellow billed Cuckoo,1
+Red legged Kittiwake,Glaucous winged Gull,1
+Red legged Kittiwake,Slaty backed Gull,1
+Red legged Kittiwake,Western Gull,1
+Red legged Kittiwake,Artic Tern,1
+Horned Lark,Black throated Sparrow,1
+Pacific Loon,Sooty Albatross,1
+Long tailed Jaeger,Least Tern,1
+Pacific Loon,Hooded Merganser,1
+Mallard,Blue Jay,1
+Western Meadowlark,Horned Lark,1
+Western Meadowlark,Savannah Sparrow,1
+Western Meadowlark,Vesper Sparrow,1
+Hooded Merganser,Eared Grebe,1
+Hooded Merganser,Pacific Loon,1
+Hooded Merganser,Red breasted Merganser,1
+Hooded Merganser,American Pipit,1
+Red breasted Merganser,Eared Grebe,1
+Pacific Loon,Pied billed Grebe,1
+Long tailed Jaeger,House Wren,1
+Pomarine Jaeger,Pelagic Cormorant,1
+Pomarine Jaeger,Frigatebird,1
+Pomarine Jaeger,Northern Fulmar,1
+Pomarine Jaeger,California Gull,1
+Pomarine Jaeger,Nighthawk,1
+Blue Jay,Florida Jay,1
+Blue Jay,Black throated Blue Warbler,1
+Florida Jay,Sayornis,1
+Pied Kingfisher,Black and white Warbler,1
+Dark eyed Junco,American Redstart,1
+Dark eyed Junco,Forsters Tern,1
+Tropical Kingbird,Yellow bellied Flycatcher,1
+Gray Kingbird,Great Crested Flycatcher,1
+Gray Kingbird,Olive sided Flycatcher,1
+Gray Kingbird,House Sparrow,1
+Gray Kingbird,Bank Swallow,1
+Green Kingfisher,Belted Kingfisher,1
+Green Kingfisher,Pied Kingfisher,1
+Green Kingfisher,Black throated Blue Warbler,1
+Green Jay,Blue Jay,1
