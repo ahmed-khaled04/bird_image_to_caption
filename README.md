@@ -5,6 +5,43 @@ encoders, evaluate classification, and explain predictions with Grad-CAM. The fi
 runs through `python -m src.cli`; notebooks contain experiments. Colorization and caption
 models are Milestone 2 work.
 
+## Milestone 1 results
+
+The final classifier is **fine-tuned EfficientNet-B0 with the tuned settings, trained for 20
+epochs** (`efficientnet_b0_tuned_20`). It was chosen on validation accuracy and then scored
+once on the test split:
+
+| Test split (5,794 images) | Score |
+|---|---|
+| Accuracy | 78.24% |
+| Top-5 accuracy | 94.67% |
+| Macro precision | 79.23% |
+| Macro recall | 78.32% |
+| Macro F1 | 78.17% |
+
+Its best validation accuracy is 80.96%. Evidence is in `outputs/final_test/`. All runs on the
+same 898-image validation split:
+
+| Run | Epochs | Best validation accuracy | Record |
+|---|---|---|---|
+| EfficientNet-B0 fine-tuned, tuned settings (**final**) | 20 | 80.96% | `outputs/tables/transfer_runs/efficientnet_b0_tuned_20.json` |
+| EfficientNet-B0 fine-tuned, default settings | 20 | 80.85% | `notebooks/20-epoch-EfficientNet.ipynb` |
+| EfficientNet-B0 fine-tuned, default settings | 10 | 80.62% | `outputs/tables/transfer_runs/efficientnet_b0_finetune.json` |
+| EfficientNet-B0 fine-tuned, cosine learning rate | 20 | 80.29% | `notebooks/efficientnet_b0_cosine_scheduler.ipynb` |
+| EfficientNet-B0 fine-tuned, tuned settings | 10 | 79.73% | `outputs/tables/transfer_runs/efficientnet_b0_tuned.json` |
+| EfficientNet-B0 frozen | 10 | 77.95% | `outputs/tables/transfer_runs/efficientnet_b0_frozen.json` |
+| ResNet-50 fine-tuned | 10 | 75.72% | `outputs/tables/transfer_runs/resnet50_finetune.json` |
+| ResNet-18 fine-tuned | 10 | 75.72% | `outputs/tables/transfer_runs/resnet18_finetune.json` |
+| ResNet-50 frozen | 10 | 63.14% | `outputs/tables/transfer_runs/resnet50_frozen.json` |
+| ResNet-18 frozen | 10 | 61.80% | `outputs/tables/transfer_runs/resnet18_frozen.json` |
+| Scratch CNN | 30 | 30.51% | `outputs/tables/transfer_runs/scratch.json` |
+
+Tuning gave no clear gain: the final model is one validation image ahead of the default
+settings at 20 epochs, and the same default settings scored 78.73% in a Colab rerun of the
+10-epoch run (`notebooks/all_models.ipynb`), so differences of 1-2 points are within
+run-to-run variation. An earlier test of the 10-epoch default run scored 77.08%
+(`outputs/tables/evaluation/final_test_metrics.csv`); its weights are missing.
+
 ## Setup
 
 Use Python 3.12. From the repository root:
@@ -16,6 +53,8 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m src.cli --help
 ```
+
+On Windows, activate with `.venv\Scripts\activate` instead of the `source` line.
 
 `requirements-tested.txt` records the exact packages in the verified Python 3.12.15 macOS
 Apple Silicon environment. On a matching platform, use
@@ -78,20 +117,54 @@ This check validates the pipeline and saves real weights; its scores are not ful
 results. Synthetic `--dry-run` checks do not train or save weights. Neither kind of check
 counts as the required hyperparameter tuning experiments.
 
-To run real grid/random tuning and then retrain its best setting:
+## Tune hyperparameters
+
+Grid and random search each run 12 trials of 5 epochs over learning rate, weight decay, and
+dropout, on the fine-tuned model chosen from the runs above. Trials are ranked on validation,
+never on test. The commands below repeat the saved experiment in a fresh output directory;
+`configs/tuning.yaml` defaults to ResNet-18, so `--encoder` is required. The search took about
+2 hours on a Colab T4 GPU. Add `--num-workers 0` if data loader workers fail on your machine.
 
 ```bash
-python -m src.cli tune --config configs/tuning.yaml --data-dir data/processed --num-workers 0
-python -m src.cli tune --config configs/tuning.yaml --data-dir data/processed --num-workers 0 --retrain-best
+python -m src.cli transfer --runs efficientnet_b0_finetune --data-dir data/processed --table-dir outputs/new_training/tables --fig-dir outputs/new_training/figures
+python -m src.cli tune --encoder efficientnet_b0 --data-dir data/processed --table-dir outputs/new_training/tables --fig-dir outputs/new_training/figures
+python -m src.cli tune --encoder efficientnet_b0 --retrain-best --data-dir data/processed --table-dir outputs/new_training/tables --fig-dir outputs/new_training/figures
+python -m src.cli tune --encoder efficientnet_b0 --retrain-best --final-epochs 20 --data-dir data/processed --table-dir outputs/new_training/tables --fig-dir outputs/new_training/figures
 ```
 
-These commands are provided for the remaining tuning work; real tuning was not run as
-part of the reproducibility work. Search settings use validation, never test results.
+The last two commands retrain the best setting for 10 epochs (`efficientnet_b0_tuned`) and 20
+epochs (`efficientnet_b0_tuned_20`). A finished search or run in the same directory is reused,
+not repeated. With `--final-epochs`, the baseline table is written only if a run of the same
+length exists, such as `efficientnet_b0_finetune_20.json`.
+
+| Saved result | Grid search | Random search |
+|---|---|---|
+| Trials | 12 | 12 |
+| Best validation accuracy | 75.84% | 77.06% |
+| Found at trial | 9 | 11 |
+| Total time | 57.6 min | 57.5 min |
+| Best learning rate | 3e-4 | 1.92e-4 |
+| Best weight decay | 1e-4 | 2.88e-3 |
+| Best dropout | 0.2 | 0.361 |
+
+The saved trials and comparison are `outputs/tables/tuning_efficientnet_b0_*.csv`, with plots in
+`outputs/figures/tuning_efficientnet_b0_*.png`. The gap between the searches is 11 of 898 images,
+which is too small to show that one method is better.
 
 ## Recover trained weights
 
 Model tensors are excluded from Git. Obtain the original `.pth` files separately and place
-them under `models/`. This checkout has these two verified **local** runs:
+them under `models/`.
+
+**All trained models:** ADD THE TEAM GOOGLE DRIVE LINK HERE BEFORE SUBMITTING.
+
+The final model is:
+
+```bash
+FINAL_CHECKPOINT="models/efficientnet_b0_efficientnet_b0_tuned_20_20261101T171838097211Z_447a2e7fc69a4f978c0f84a57505b2f3_best.pth"
+```
+
+The team's two verified **local** runs are:
 
 ```bash
 SCRATCH_CHECKPOINT="models/scratch_scratch_20261031T154728232806Z_855324b0da32471da0b535be9d043dba_best.pth"
@@ -107,8 +180,8 @@ original checkpoints in this checkout.** Their settings and curves remain valid 
 records, but they cannot all be reevaluated without those weights. The two local runs
 have different histories; do not attach their weights to the older histories.
 See [the coverage audit](outputs/tracking_evidence/README.md) for every missing record,
-verified checkpoint hashes, and recovery steps. No model download/share link is currently
-recorded. See [checkpoint details](docs/checkpoints.md) for the serialization format.
+verified checkpoint hashes, and recovery steps. See [checkpoint details](docs/checkpoints.md)
+for the serialization format.
 
 ## Evaluate saved runs
 
@@ -130,6 +203,15 @@ split. Do not select architectures or tune using test scores. Reports include pe
 metrics, confusion matrices/pairs, comparison figures, and `provenance.json`. The verification
 here repeated full validation; it did not repeat the previously saved team test evaluation.
 
+To score the final model, put its weights under `models/` (or pass `--checkpoint-dir`) and run the
+command below. The saved results in `outputs/final_test/` came from an equivalent command on Colab,
+using Google Drive paths for the weights and output folders. Run the test once, after choosing the
+model on validation:
+
+```bash
+python -m src.cli evaluate --data-dir data/processed --runs efficientnet_b0_tuned_20 --test-run efficientnet_b0_tuned_20 --num-workers 2 --table-dir outputs/final_test/tables --fig-dir outputs/final_test/figures
+```
+
 ## Predict one image
 
 No dataset download is needed. After assigning `TRANSFER_CHECKPOINT` above:
@@ -139,7 +221,8 @@ python -m src.cli predict --checkpoint "$TRANSFER_CHECKPOINT" --image outputs/re
 ```
 
 Replace `--image` with any local photograph. The included image is validation example 0,
-a Spotted Catbird. JSON output contains ranked class IDs, species, and softmax probabilities.
+a Spotted Catbird. To use the final model, assign `FINAL_CHECKPOINT` above and pass it to
+`--checkpoint`. JSON output contains ranked class IDs, species, and softmax probabilities.
 These probabilities are model scores, not calibrated guarantees. Class names and crop size
 come from the checkpoint. Legacy weights without labels require `--labels path/to/labels.json`,
 a JSON list of class names in training label-index order. Incorrect label counts/order are
@@ -156,6 +239,14 @@ python -m src.cli gradcam --checkpoints "$SCRATCH_CHECKPOINT" "$TRANSFER_CHECKPO
 This generates three correct and three incorrect examples per model when the scanned
 prefix contains them, plus a portable `comparison.html`. The verified gallery is at
 [outputs/reproducibility/gradcam/comparison.html](outputs/reproducibility/gradcam/comparison.html).
+The final model's heatmaps are in
+[outputs/final_test/gradcam/comparison.html](outputs/final_test/gradcam/comparison.html), from an
+equivalent command on Colab with `--device cuda` and Google Drive paths:
+
+```bash
+python -m src.cli gradcam --checkpoints "$FINAL_CHECKPOINT" --data-dir data/processed --split validation --examples 3 --max-images 100 --device cpu --out-dir outputs/final_test/gradcam
+```
+
 These selected examples do not measure overall accuracy. Colors are normalized independently
 per image and maps explain the predicted class. Use `--device mps` or `cuda` when available.
 See [Grad-CAM details](docs/grad_cam.md).
@@ -182,7 +273,10 @@ exports, a run-by-run coverage CSV, and verified checkpoint metadata/hashes. All
 histories have matching configuration, curves, and best metrics; two have verified local
 weights and seven lack their original weights. Imported historical logs cannot recover
 unrecorded information. See [tracking instructions](docs/tensorboard.md) and
-[report-ready exports](outputs/tracking_evidence/README.md).
+[report-ready exports](outputs/tracking_evidence/README.md). That audit covers those nine records.
+The TensorBoard logs for the tuning trials and tuned runs were written to Google Drive with
+`--log-dir` and are not in the repository; their settings and per-epoch histories are in the
+result files named above.
 
 ## Verification and project status
 
@@ -194,6 +288,12 @@ The latest verification passed **30 tests**, a real limited-data training run, f
 for both available models, single-image prediction, trained-model Grad-CAM, and the tracking
 coverage export. See [reproducibility results](docs/reproducibility.md) for exact scope and
 [the milestone checklist](MILESTONE_1_CHECKLIST.md) for contributions and unfinished work.
+
+The tuning, tuned training, final test, and final Grad-CAM ran on a Colab T4 GPU using
+`notebooks/colab_train.ipynb` to set up the session. The 20-epoch tuned run was started from a
+notebook cell through `src.experiment.train_run`; `--final-epochs` was added afterwards and
+reproduces its settings. That option was checked against the saved results and with `--dry-run`,
+and the 20-epoch training itself was not repeated.
 
 The tested environment and seeds make the procedure repeatable; exact training scores can
 vary with hardware, library versions, augmentation randomness, and numerical kernels.

@@ -9,14 +9,20 @@ from src.visualization.eda_plots import save_figure
 LINE_STYLES = {"from scratch": ":", "frozen": "--", "fine-tune": "-"}
 
 
+def colour_group(result: dict) -> str:
+    """Each tuned run gets its own colour: tuned runs have the same encoder and mode as the untuned run."""
+    name = result["run"]["name"]
+    return name if "_tuned" in name else result["run"]["encoder"]
+
+
 def plot_learning_curves(results: list, path: Path) -> None:
     """Validation accuracy and train/validation loss per epoch. One colour per encoder, one line style per mode."""
-    encoders = list(dict.fromkeys(r["run"]["encoder"] for r in results))
-    colours = {encoder: f"C{i}" for i, encoder in enumerate(encoders)}
+    groups = list(dict.fromkeys(colour_group(r) for r in results))
+    colours = {group: f"C{i}" for i, group in enumerate(groups)}
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), layout="constrained")
     for r in results:
         history = pd.DataFrame(r["history"])
-        style = {"color": colours[r["run"]["encoder"]], "linestyle": LINE_STYLES.get(r["mode"], "-")}
+        style = {"color": colours[colour_group(r)], "linestyle": LINE_STYLES.get(r["mode"], "-")}
         axes[0].plot(history["epoch"], history["val_accuracy"], label=r["run"]["name"], **style)
         axes[1].plot(history["epoch"], history["val_loss"], **style)
         axes[1].plot(history["epoch"], history["train_loss"], alpha=0.35, **style)

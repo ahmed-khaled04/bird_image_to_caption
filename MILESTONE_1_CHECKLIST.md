@@ -1,6 +1,6 @@
 # Milestone 1: outline and completion checklist
 
-Status reviewed: 31 October 2026. Based on the assignment PDF, current source code, saved outputs, and Git history in this checkout. Work stored elsewhere is not verified here.
+Status reviewed: 3 November 2026. Based on the assignment PDF, current source code, saved outputs, and Git history in this checkout. Work stored elsewhere is not verified here.
 
 Milestone 1 covers Task 1.1 (data understanding and EDA) and Task 1.2 (classification and encoder training). The assignment gives 1 November as its deadline and requires an LMS submission even though this milestone is not graded separately. Colorization and caption generation belong to Milestone 2.
 
@@ -95,23 +95,30 @@ Milestone 1 covers Task 1.1 (data understanding and EDA) and Task 1.2 (classific
 
 - [x] Implement grid search and random search with learning-rate, weight-decay, and dropout spaces. **Worked on by: Mohamed Dahy.** Evidence: `08a6fb9`, `5d6acb8`, `src/training/search.py`, `configs/tuning.yaml`.
 - [x] Implement equal trial budgets, CSV trial records, comparison plots, and best-setting retraining. **Worked on by: Mohamed Dahy.** Evidence: `08a6fb9`, `5d6acb8`, `src/tuning.py`.
-- [ ] Complete real grid-search trials and retain results. **Owner: unassigned.**
-- [ ] Complete real random-search trials and retain results. **Owner: unassigned.**
-- [ ] Compare methods using actual scores, trial counts, and elapsed time. **Owner: unassigned.**
-- [ ] Train/evaluate the chosen tuned setting and compare it with its untuned baseline. **Owner: unassigned.**
+- [x] Complete real grid-search trials and retain results. **Worked on by: Mohamed Dahy.** Evidence: `10e37f3`, `outputs/tables/tuning_efficientnet_b0_grid.csv` (12 trials, best validation accuracy **75.84%**).
+- [x] Complete real random-search trials and retain results. **Worked on by: Mohamed Dahy.** Evidence: `10e37f3`, `outputs/tables/tuning_efficientnet_b0_random.csv` (12 trials, best validation accuracy **77.06%**).
+- [x] Compare methods using actual scores, trial counts, and elapsed time. **Worked on by: Mohamed Dahy.** Evidence: `outputs/tables/tuning_efficientnet_b0_comparison.csv`, `outputs/figures/tuning_efficientnet_b0_*.png`.
+- [x] Train/evaluate the chosen tuned setting and compare it with its untuned baseline. **Worked on by: Mohamed Dahy.** Evidence: `98f9d6c`, `outputs/tables/tuning_efficientnet_b0_baseline_vs_tuned.csv`, `outputs/tables/transfer_runs/efficientnet_b0_tuned.json` (10 epochs, **79.73%**), `outputs/tables/transfer_runs/efficientnet_b0_tuned_20.json` (20 epochs, **80.96%**).
+- [x] Add `tune --retrain-best --final-epochs` so the 20-epoch final model can be trained from the CLI. **Worked on by: Mohamed Dahy.** Evidence: `src/cli.py`, `src/tuning.py`, `tests/test_checkpoints.py`.
 - [ ] Include search settings, results, and conclusions in the report. **Owner: unassigned.**
 
-No real tuning result files were found in this checkout. Implemented search code and synthetic dry runs do not complete the required tuning experiments.
+Tuning ran on fine-tuned EfficientNet-B0 only, because trying all models would have taken 14+ hours. It gave no clear gain: at 20 epochs the tuned model is one validation image ahead of the default settings (80.96% vs 80.85%).
 
 ### Evaluation
 
 - [x] Implement accuracy, top-five accuracy, precision, recall, F1, and confusion reporting. **Worked on by: Saifeldin Tamer.** Evidence: `02997df`, `f1e671b`, `src/evaluation/classification.py`.
 - [x] Save per-class metrics and confusion outputs for the seven classifier setups. **Worked on by: Saifeldin Tamer.** Evidence: `f1e671b`, `outputs/tables/evaluation/`, `outputs/figures/evaluation/`.
-- [x] Save final test results for fine-tuned EfficientNet-B0. **Worked on by: Saifeldin Tamer.** Evidence: `f1e671b`, `outputs/tables/evaluation/final_test_metrics.csv`.
+- [x] Save test results for the 10-epoch fine-tuned EfficientNet-B0. **Worked on by: Saifeldin Tamer.** Evidence: `f1e671b`, `outputs/tables/evaluation/final_test_metrics.csv`.
+- [x] Run longer EfficientNet-B0 experiments: 20 epochs (**80.85%**) and a cosine learning rate (**80.29%**), plus a Colab rerun of all seven setups. **Worked on by: Saifeldin Tamer.** Evidence: `e72966e`, `2767e06`, `notebooks/20-epoch-EfficientNet.ipynb`, `notebooks/efficientnet_b0_cosine_scheduler.ipynb`, `notebooks/all_models.ipynb`.
+- [x] Select the final model on validation and score it once on test. **Worked on by: Mohamed Dahy.** Evidence: `a296a80`, `outputs/final_test/tables/`. Team confirmation of this choice is still needed.
 - [ ] Explain each reported metric and interpret errors in the report. **Owner: unassigned.**
 - [ ] Reconcile older notebook outputs with current experiment records; label different runs and splits clearly. **Owner: unassigned.**
 
-Saved test scores: accuracy **77.08%**, top-five accuracy **95.17%**, macro F1 **76.78%**. These come from the saved team evaluation; the two local reruns are separate experiment records.
+Final model (`efficientnet_b0_tuned_20`) test scores: accuracy **78.24%**, top-five accuracy **94.67%**, macro precision **79.23%**, macro recall **78.32%**, macro F1 **78.17%**.
+
+Earlier test scores of the 10-epoch default run, whose weights are missing: accuracy **77.08%**, top-five accuracy **95.17%**, macro F1 **76.78%**. These come from the saved team evaluation; the two local reruns are separate experiment records.
+
+`outputs/tables/evaluation/validation_comparison.csv` lists only 3 of the 7 setups. Per-class and confusion files exist for all 7, and `outputs/tables/transfer_comparison.csv` has the scores of all runs.
 
 ### Grad-CAM
 
@@ -121,6 +128,7 @@ Saved test scores: accuracy **77.08%**, top-five accuracy **95.17%**, macro F1 *
 - [x] Obtain actual trained scratch and transfer checkpoints. **Worked on by: Yousef Sameh (local training).** Evidence: two `.pth` files in `models/`, referenced by `outputs/my_training/tables/transfer_runs/`.
 - [x] Generate heatmaps from both trained models. **Worked on by: Yousef Sameh.** Evidence: `outputs/my_gradcam/comparison.html` and two model-specific `report.json` files; each contains three correct and three wrong validation predictions, with 12 saved figures in total.
 - [x] Review correct and incorrect predictions using the figures. **Worked on by: Yousef Sameh with assistant-supported review.** Evidence: interpretation in the project chat “Explain the team's project work” on 31 October; transfer activations overlap bird regions more consistently in the selected examples, while some scratch errors highlight background. This analysis still needs to be copied into the report.
+- [x] Generate heatmaps from the final model. **Worked on by: Mohamed Dahy.** Evidence: `a296a80`, `outputs/final_test/gradcam/comparison.html`, three correct and three wrong validation predictions from the first eight images scanned.
 - [ ] Include heatmaps and evidence-based conclusions in the report. **Owner: unassigned.**
 
 ### Tracking, checkpoints, CLI, and reproducibility
@@ -155,19 +163,19 @@ The assignment requires Milestone 1 submission through the LMS. Its `TeamXX.zip`
 | Contributor | Evidenced work |
 |---|---|
 | Ahmed Khaled | Project setup; caption EDA/cleaning/splitting; augmentation; evaluation transforms; scratch CNN/classifier and experiment notebook. |
-| Mohamed Dahy | Dataset loader; image/class EDA; caption-analysis CLI; duplicate/cleaning fixes; pretrained encoders; transfer runner/comparison; grid/random tuning implementation and integration. |
-| Saifeldin Tamer Mohamed Elsayes | Shared training loop; completed team classification experiments; validation comparisons; multi-metric/per-class evaluation; final test results. |
+| Mohamed Dahy | Dataset loader; image/class EDA; caption-analysis CLI; duplicate/cleaning fixes; pretrained encoders; transfer runner/comparison; grid/random tuning implementation, integration, and real runs; tuned model training; final model test and Grad-CAM runs. |
+| Saifeldin Tamer Mohamed Elsayes | Shared training loop; completed team classification experiments; Colab reruns; 20-epoch and cosine experiments; validation comparisons; multi-metric/per-class evaluation; test results of the 10-epoch run. |
 | Yousef Sameh | Grad-CAM implementation, gallery, tests, documentation and local results; automatic checkpoints; local scratch/EfficientNet reruns; TensorBoard tracking, historical import, tests and guide. |
 
 This table records evidenced contributions. It is not a grading allocation, and local or remote work absent from the inspected evidence may need to be added by the team.
 
 ## Suggested remaining-work order
 
-1. Assign owners and run both real tuning searches; compare scores, trial counts, and time, then evaluate the best tuned setting.
-2. Resolve evaluation/checkpoint compatibility and missing historical checkpoint references.
-3. Use the verified classification inference and setup/run instructions; obtain the missing original weights for historical-run reproduction.
-4. Use the exported tracking evidence, add the classification benchmark, and assemble the report, including the existing Grad-CAM analysis.
-5. Check consistency and submit through the LMS.
+1. Confirm the final model as a team.
+2. Recover the seven missing original weights, or state in the report that they are missing.
+3. Add the classification benchmark and assemble the report, including tracking screenshots, tuning results, and the Grad-CAM analysis.
+4. Add the team Google Drive link to `README.md`.
+5. Check consistency and submit through the LMS. The 1 November deadline has passed; the submission status is not recorded in this repository.
 
 ## Outside Milestone 1
 
@@ -181,6 +189,8 @@ Image colorization and caption generation belong to Milestone 2. Caption cleanin
 - Local scratch/transfer runs: `outputs/my_training/tables/transfer_runs/` and `models/`.
 - Evaluation: `outputs/tables/evaluation/` and `outputs/figures/evaluation/`.
 - Tuning implementation/settings: `src/tuning.py`, `src/training/search.py`, `configs/tuning.yaml`.
+- Tuning results: `outputs/tables/tuning_efficientnet_b0_*.csv`, `outputs/figures/tuning_efficientnet_b0_*.png`.
+- Final model test and Grad-CAM: `outputs/final_test/`. Weights and tuning TensorBoard logs: Google Drive, `bird_caption_generator/`.
 - Actual Grad-CAM results: `outputs/my_gradcam/comparison.html`, model-specific `report.json` files and figures.
 - Grad-CAM implementation/guide: `src/grad_cam.py`, `src/evaluation/grad_cam.py`, `docs/grad_cam.md`.
 - Checkpoints: `src/training/checkpoints.py`, `docs/checkpoints.md`.
@@ -188,4 +198,4 @@ Image colorization and caption generation belong to Milestone 2. Caption cleanin
 - CLI/evaluation integration: `src/cli.py`, `src/evaluation/report.py`.
 - Contribution evidence: Git author history, referenced commit hashes, and project chats for local runs/figure review.
 
-Initial status review checked file contents, saved outputs, and commit history. The reproducibility follow-up ran 30 passing tests, real limited-data training, full validation for both available local checkpoints, image prediction, Grad-CAM generation, and tracking export. Seven original historical checkpoints are still unavailable; see `docs/reproducibility.md` for verification scope and evidence.
+Initial status review checked file contents, saved outputs, and commit history. The reproducibility follow-up ran 30 passing tests, real limited-data training, full validation for both available local checkpoints, image prediction, Grad-CAM generation, and tracking export. Seven original historical checkpoints are still unavailable; see `docs/reproducibility.md` for verification scope and evidence. The 3 November update ran the 30 tests again and checked `--final-epochs` against the saved results and with `--dry-run`; the 20-epoch training was not repeated.
