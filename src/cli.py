@@ -98,6 +98,8 @@ def main() -> None:
     tune.add_argument("--encoder", help="Override the encoder in the config")
     tune.add_argument("--retrain-best", action="store_true",
                       help="After tuning: train the best setting fully and compare validation scores with the untuned run")
+    tune.add_argument("--final-epochs", type=int,
+                      help="With --retrain-best: train this many epochs instead of the config's final_epochs")
     add_training_arguments(tune)
 
     gradcam = sub.add_parser("gradcam", help="Explain trained classifiers with Grad-CAM")
@@ -175,7 +177,7 @@ def main() -> None:
         table_dir, fig_dir, checkpoint_dir = output_dirs(args)
         train_fn = training_runner(args, parser)
         if args.retrain_best:
-            retrain_best(config, train_fn, table_dir, checkpoint_dir)
+            retrain_best(config, train_fn, table_dir, checkpoint_dir, args.final_epochs)
         else:
             objective = synthetic_objective if args.dry_run else make_objective(config, train_fn, checkpoint_dir)
             run_tuning(config, objective, table_dir, fig_dir)

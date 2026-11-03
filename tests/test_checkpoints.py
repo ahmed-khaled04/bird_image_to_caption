@@ -231,6 +231,12 @@ class CheckpointTests(unittest.TestCase):
             tuned = json.loads((self.root / 'transfer_runs/scratch_tuned.json').read_text())
             self.assertTrue(Path(tuned['checkpoint_path']).is_file())
             self.assertEqual(len(list(self.directory.glob('*.pth'))), 4)
+            with patch('src.tuning.best_params', return_value={'lr': 0.001, 'weight_decay': 0., 'dropout': 0.3}):
+                retrain_best(config, train_fn, self.root, final_epochs=3)
+            longer = json.loads((self.root / 'transfer_runs/scratch_tuned_3.json').read_text())
+            self.assertEqual(longer['run']['epochs'], 3)
+            self.assertEqual(json.loads((self.root / 'transfer_runs/scratch_tuned.json').read_text())['run']['epochs'], 2)
+            self.assertFalse((self.root / 'tuning_scratch_baseline_vs_tuned_3.csv').exists())  # no 3-epoch baseline
 
     def test_cli_uses_root_models_for_limited_runs_and_rejects_external_locations(self):
         args = SimpleNamespace(dry_run=False, limit=2, table_dir=None, fig_dir=None, checkpoint_dir=None)

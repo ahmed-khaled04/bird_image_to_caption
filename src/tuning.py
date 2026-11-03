@@ -77,22 +77,30 @@ def best_params(config: dict, table_dir: Path) -> dict:
     return params
 
 
-def retrain_best(config: dict, train_fn, table_dir: Path, checkpoint_dir: Path = None) -> pd.DataFrame:
+def retrain_best(config: dict, train_fn, table_dir: Path, checkpoint_dir: Path = None,
+                 final_epochs: int = None) -> pd.DataFrame:
     """Train the best setting for as many epochs as the transfer runs and score it on validation. It is saved next to
-    the transfer runs, so the untuned run of the same encoder and mode is the baseline it is compared with."""
+    the transfer runs, so the untuned run of the same encoder and mode is the baseline it is compared with.
+
+    `final_epochs` trains longer than the config says. The run and its table get the epochs in their names, so they
+    sit next to the normal run, and the baseline must have the same epochs for the comparison to be fair."""
     encoder = config["encoder"]
-    run = {**base_run(config), **best_params(config, table_dir), "epochs": config["final_epochs"],
-           "name": f"{encoder}_tuned"}
+    suffix = f"_{final_epochs}" if final_epochs else ""
+    run = {**base_run(config), **best_params(config, table_dir), "epochs": final_epochs or config["final_epochs"],
+           "name": f"{encoder}_tuned{suffix}"}
     runs_dir = table_dir / "transfer_runs"
     tuned = run_and_save(run, train_fn, runs_dir, checkpoint_dir)
 
     baseline_name = "scratch" if encoder == "scratch" else f"{encoder}_{'frozen' if config['freeze'] else 'finetune'}"
+    baseline_name += suffix
     baseline_path = runs_dir / f"{baseline_name}.json"
     if not baseline_path.exists():
-        print(f"no untuned baseline yet: run `python -m src.cli transfer --runs {baseline_name}` to compare")
+        hint = f"add {baseline_path} to compare" if final_epochs \
+            else f"run `python -m src.cli transfer --runs {baseline_name}` to compare"
+        print(f"no untuned baseline yet: {hint}")
         return pd.DataFrame()
     table = comparison_table([json.loads(baseline_path.read_text()), tuned], [baseline_name])
-    table.to_csv(table_dir / f"tuning_{encoder}_baseline_vs_tuned.csv")
+    table.to_csv(table_dir / f"tuning_{encoder}_baseline_vs_tuned{suffix}.csv")
     print("\n=== untuned vs tuned")
     print(table.round(4).T.to_string())
     return table
