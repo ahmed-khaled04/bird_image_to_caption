@@ -156,7 +156,7 @@ which is too small to show that one method is better.
 Model tensors are excluded from Git. Obtain the original `.pth` files separately and place
 them under `models/`.
 
-**All trained models:** ADD THE TEAM GOOGLE DRIVE LINK HERE BEFORE SUBMITTING.
+**All trained models:** https://drive.google.com/drive/folders/1v98R4lf1ifqCZtEMccBll5pxiMRl62q6?usp=sharing
 
 The final model is:
 
