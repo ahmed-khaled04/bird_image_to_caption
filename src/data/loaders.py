@@ -1,8 +1,11 @@
-"""DataLoaders for the classification task."""
+"""DataLoaders for the classification and captioning tasks."""
+from functools import partial
+
 import torch
 from torch.utils.data import DataLoader
 
-from src.data.dataset import ClassificationDataset
+from src.data.dataset import (DEFAULT_MAX_WORDS, CaptionDataset, CaptionReferenceDataset, ClassificationDataset,
+                              caption_collate)
 from src.data.transforms import eval_transform, train_transform
 
 
@@ -30,4 +33,39 @@ def build_dataloaders(data, image_size: int = 224, batch_size: int = 32, num_wor
             pin_memory=torch.cuda.is_available(),
             generator=torch.Generator().manual_seed(seed) if is_train else None,
         )
+    return loaders
+
+
+def build_caption_dataloaders(data, vocab, image_size: int = 224, batch_size: int = 32, num_workers: int = 4,
+                              seed: int = 42, max_words: int = DEFAULT_MAX_WORDS, augment: bool = False) -> dict:
+    """Captioning DataLoaders for every split in `data` (a DatasetDict with a cleaned "captions" column).
+
+    For each split name, e.g. "validation":
+    - loaders["validation"]: CaptionDataset batches of (images, tokens, lengths), one sample per caption.
+      Training uses the train one; the validation one gives the teacher-forced validation loss.
+    - loaders["validation_references"] (not for train): one sample per image as (images, row indices), with
+      .dataset.references[index] holding all reference captions. Generation, BLEU and ROUGE-L use this.
+
+    `vocab` must be built from the train split only. Train is shuffled with a fixed seed; the other loaders keep
+    their order. By default every split gets the deterministic eval_transform: the M1 augmentation flips images
+    and jitters colours, which can contradict a caption that names a side or a colour. augment=True applies it
+    to train anyway.
+    """
+    collate = partial(caption_collate, pad_id=vocab.pad_id)
+    common = dict(num_workers=num_workers, persistent_workers=num_workers > 0, pin_memory=torch.cuda.is_available())
+    loaders = {}
+    for name, split in data.items():
+        is_train = name == "train"
+        transform = train_transform(image_size) if is_train and augment else eval_transform(image_size)
+        loaders[name] = DataLoader(
+            CaptionDataset(split, vocab, transform, max_words),
+            batch_size=batch_size,
+            shuffle=is_train,
+            collate_fn=collate,
+            generator=torch.Generator().manual_seed(seed) if is_train else None,
+            **common,
+        )
+        if not is_train:
+            loaders[f"{name}_references"] = DataLoader(
+                CaptionReferenceDataset(split, transform), batch_size=batch_size, shuffle=False, **common)
     return loaders

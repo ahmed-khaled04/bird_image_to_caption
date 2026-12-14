@@ -7,8 +7,8 @@ from collections import Counter
 import json
 from pathlib import Path
 
-PAD, START, END, UNK = "<pad>", "<start>", "<end>", "<unk>"
-SPECIALS = (PAD, START, END, UNK)  # PAD first so its id is 0 and padded batches are zero-filled
+PAD, SOS, EOS, UNK = "<pad>", "<sos>", "<eos>", "<unk>"
+SPECIALS = (PAD, SOS, EOS, UNK)  # PAD first so its id is 0 and padded batches are zero-filled
 
 # On the train split, min_freq=5 keeps 1,120 of 3,672 words yet covers 99.5% of train tokens;
 # only 0.57% of validation tokens become <unk>.
@@ -33,38 +33,43 @@ class Vocabulary:
         return len(self.itos)
 
     @property
+    def vocab_size(self):
+        """Number of ids, specials included: the size of the decoder's embedding and output layers."""
+        return len(self.itos)
+
+    @property
     def pad_id(self):
         return self.stoi[PAD]
 
     @property
-    def start_id(self):
-        return self.stoi[START]
+    def sos_id(self):
+        return self.stoi[SOS]
 
     @property
-    def end_id(self):
-        return self.stoi[END]
+    def eos_id(self):
+        return self.stoi[EOS]
 
     @property
     def unk_id(self):
         return self.stoi[UNK]
 
     def encode(self, caption, max_words=None):
-        """Caption string -> [<start>, word ids..., <end>]; unknown words become <unk>.
+        """Caption string -> [<sos>, word ids..., <eos>]; unknown words become <unk>.
 
-        With max_words, only the first max_words words are kept; <end> is still appended.
+        With max_words, only the first max_words words are kept; <eos> is still appended.
         """
         words = caption.split()[:max_words]  # [:None] keeps everything
         ids = [self.stoi.get(word, self.unk_id) for word in words]
-        return [self.start_id] + ids + [self.end_id]
+        return [self.sos_id] + ids + [self.eos_id]
 
     def decode(self, ids):
-        """Ids -> caption string. Stops at the first <end>; skips <pad> and <start>."""
+        """Ids -> caption string. Stops at the first <eos>; skips <pad> and <sos>."""
         words = []
         for index in ids:
             index = int(index)  # accepts tensors and numpy ints
-            if index == self.end_id:
+            if index == self.eos_id:
                 break
-            if index in (self.pad_id, self.start_id):
+            if index in (self.pad_id, self.sos_id):
                 continue
             words.append(self.itos[index])
         return " ".join(words)

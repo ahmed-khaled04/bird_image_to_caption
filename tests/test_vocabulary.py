@@ -16,23 +16,25 @@ class VocabularyTests(unittest.TestCase):
 
     def test_specials_come_first_with_pad_zero(self):
         self.assertEqual(tuple(self.vocab.itos[:4]), SPECIALS)
+        self.assertEqual(SPECIALS, ("<pad>", "<sos>", "<eos>", "<unk>"))
         self.assertEqual(self.vocab.pad_id, 0)
 
     def test_min_freq_and_frequency_order(self):
         self.assertEqual(self.vocab.itos[4:], ["a", "bird", "red"])
         self.assertEqual(len(self.vocab), 7)
+        self.assertEqual(self.vocab.vocab_size, 7)
 
     def test_encode_wraps_and_maps_unknown(self):
         ids = self.vocab.encode("a small red bird")
-        self.assertEqual(ids[0], self.vocab.start_id)
-        self.assertEqual(ids[-1], self.vocab.end_id)
+        self.assertEqual(ids[0], self.vocab.sos_id)
+        self.assertEqual(ids[-1], self.vocab.eos_id)
         self.assertEqual(self.vocab.itos[ids[2]], UNK)
 
-    def test_decode_round_trip_stops_at_end_and_skips_pad(self):
+    def test_decode_round_trip_stops_at_eos_and_skips_pad(self):
         ids = self.vocab.encode("a red bird") + [self.vocab.pad_id] * 3
         self.assertEqual(self.vocab.decode(ids), "a red bird")
         self.assertEqual(self.vocab.decode(torch.tensor(ids)), "a red bird")
-        self.assertEqual(self.vocab.decode([self.vocab.stoi["a"], self.vocab.end_id, self.vocab.stoi["bird"]]), "a")
+        self.assertEqual(self.vocab.decode([self.vocab.stoi["a"], self.vocab.eos_id, self.vocab.stoi["bird"]]), "a")
 
     def test_save_load_keeps_ids(self):
         with tempfile.TemporaryDirectory() as folder:
