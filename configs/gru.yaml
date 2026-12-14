@@ -1,0 +1,37 @@
+# Image captioning (Task 2.2) with the GRU decoder.
+# lstm.yaml is identical except for `decoder`, so the comparison changes one thing only: the RNN type.
+
+task: caption
+decoder: gru                  # lstm | gru | lstm_attention | gru_attention | transformer, built by src.models.factory.build_decoder
+
+# Frozen Milestone 1 encoder: the final tuned EfficientNet-B0. Its last map is 1280 channels on a 7x7 grid,
+# so the decoder gets features of shape (B, 49, 1280).
+encoder: efficientnet_b0
+encoder_checkpoint: models/efficientnet_b0_efficientnet_b0_tuned_20_20261101T171838097211Z_447a2e7fc69a4f978c0f84a57505b2f3_best.pth
+
+decoder_args:
+  embed_dim: 256              # size of a word vector
+  hidden_dim: 512             # size of the RNN memory
+  num_layers: 1
+  dropout: 0.3
+
+data:
+  data_dir: data/processed
+  image_size: 224             # same preprocessing as Milestone 1, so the frozen encoder sees what it was trained on
+  min_freq: 5                 # vocabulary: train words seen at least 5 times (1,120 words + 4 special tokens)
+  max_words: 32               # captions cut at the 99th percentile of train caption length
+  augment: false              # flips and colour jitter can contradict a caption that names a side or a colour
+  batch_size: 64
+  num_workers: 2              # Colab and Kaggle give 2 CPU cores
+
+# Read by the training loop (src/training, Saif); proposed values, to be agreed with him.
+training:
+  epochs: 20
+  optimizer: adam
+  lr: 4.0e-4
+  grad_clip: 5.0              # RNNs can have exploding gradients; clip the gradient norm
+  seed: 42
+
+generation:
+  max_len: 33                 # 32 words + <eos>
+  beam_size: 3                # 1 = greedy (fast, for per-epoch checks); 3 for the final scores

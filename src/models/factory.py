@@ -1,4 +1,5 @@
-"""Build models by name, so a config line can swap the encoder without touching the training code."""
+"""Build models by name, so a config line can swap the encoder or the caption decoder without touching the
+training code."""
 from functools import partial
 
 from torch import nn
@@ -6,12 +7,22 @@ from torch import nn
 from src.models.classifier import BirdClassifier
 from src.models.encoder import ScratchEncoder
 from src.models.pretrained import EfficientNetEncoder, ResNetEncoder
+from src.models.attention_decoder import AttentionGRUDecoder, AttentionLSTMDecoder
+from src.models.rnn_decoder import GRUDecoder, LSTMDecoder
 
 ENCODERS = {
     "scratch": ScratchEncoder,
     "resnet18": partial(ResNetEncoder, depth=18),
     "resnet50": partial(ResNetEncoder, depth=50),
     "efficientnet_b0": EfficientNetEncoder,
+}
+
+# Caption decoders, picked by the config key `decoder`. The Transformer decoder joins as "transformer".
+DECODERS = {
+    "lstm": LSTMDecoder,
+    "gru": GRUDecoder,
+    "lstm_attention": AttentionLSTMDecoder,
+    "gru_attention": AttentionGRUDecoder,
 }
 
 
@@ -33,3 +44,14 @@ def build_classifier(encoder: str = "scratch", num_classes: int = 200, dropout: 
                            if key not in {"weights", "freeze"}},
     }
     return model
+
+
+def build_decoder(name: str, feature_dim: int, vocab_size: int, **kwargs) -> nn.Module:
+    """Caption decoder by name. feature_dim is the encoder's last out_channels (1280 for EfficientNet-B0);
+    vocab_size is vocab.vocab_size. `kwargs` are the decoder's own settings (config `decoder_args`)."""
+    if name not in DECODERS:
+        raise ValueError(f"unknown decoder '{name}', choose from {sorted(DECODERS)}")
+    decoder = DECODERS[name](feature_dim=feature_dim, vocab_size=vocab_size, **kwargs)
+    # Reconstruction metadata, like build_classifier: enough to rebuild the decoder before loading its weights.
+    decoder.checkpoint_config = {"decoder": name, "feature_dim": feature_dim, "vocab_size": vocab_size, **kwargs}
+    return decoder
