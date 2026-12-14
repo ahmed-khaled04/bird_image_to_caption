@@ -17,6 +17,7 @@ class SharedDecoderTests:
     """Behaviour every RNN decoder must have. Subclasses set decoder_class (not a TestCase itself, so
     unittest does not run it without one)."""
     decoder_class = None
+    state_rows = (1, B, H)  # shape of h: (layers, batch, hidden) for nn.LSTM / nn.GRU
 
     def make_decoder(self, **kwargs):
         torch.manual_seed(0)
@@ -37,7 +38,7 @@ class SharedDecoderTests:
 
     def test_initial_state_comes_from_the_image(self):
         h = self.hidden(self.decoder.init_state(self.features))
-        self.assertEqual(tuple(h.shape), (1, B, H))
+        self.assertEqual(tuple(h.shape), self.state_rows)
         self.assertTrue((h.abs() <= 1).all())  # tanh range
         other_h = self.hidden(self.decoder.init_state(torch.randn(B, N, D)))
         self.assertFalse(torch.allclose(h, other_h))
@@ -54,6 +55,12 @@ class SharedDecoderTests:
         before, after = self.decoder(self.features, self.tokens), self.decoder(self.features, changed)
         self.assertTrue(torch.allclose(before[:, :5], after[:, :5]))
         self.assertFalse(torch.allclose(before[:, 5:], after[:, 5:]))
+
+    def test_extra_loss_is_zero_for_plain_decoders(self):
+        if hasattr(self.decoder, "attention"):
+            self.skipTest("attention decoders have an attention loss")
+        self.decoder(self.features, self.tokens)
+        self.assertEqual(self.decoder.extra_loss(self.tokens).item(), 0.0)
 
     def test_pad_embedding_is_zero(self):
         self.assertTrue((self.decoder.embedding.weight[0] == 0).all())
@@ -231,7 +238,7 @@ class DecoderFactoryTests(unittest.TestCase):
         self.assertEqual(rebuilt.num_layers, 2)
 
     def test_config_files_build_their_decoder(self):
-        for name in ["lstm", "gru"]:
+        for name in ["lstm", "gru", "lstm_attention", "gru_attention"]:
             config = yaml.safe_load((CONFIGS / f"{name}.yaml").read_text())
             self.assertEqual(config["decoder"], name)
             self.assertIn(config["decoder"], DECODERS)
@@ -239,9 +246,18 @@ class DecoderFactoryTests(unittest.TestCase):
             self.assertIsInstance(decoder, DECODERS[name])
 
     def test_lstm_and_gru_configs_differ_only_in_the_decoder(self):
-        lstm, gru = (yaml.safe_load((CONFIGS / f"{n}.yaml").read_text()) for n in ["lstm", "gru"])
-        lstm.pop("decoder"), gru.pop("decoder")
-        self.assertEqual(lstm, gru)
+        for pair in [("lstm", "gru"), ("lstm_attention", "gru_attention")]:
+            lstm, gru = (yaml.safe_load((CONFIGS / f"{n}.yaml").read_text()) for n in pair)
+            lstm.pop("decoder"), gru.pop("decoder")
+            self.assertEqual(lstm, gru)
+
+    def test_attention_configs_only_add_attention_settings(self):
+        plain, attention = (yaml.safe_load((CONFIGS / f"{n}.yaml").read_text()) for n in ["lstm", "lstm_attention"])
+        plain_args, attention_args = plain.pop("decoder_args"), attention.pop("decoder_args")
+        plain.pop("decoder"), attention.pop("decoder")
+        self.assertEqual(plain, attention)  # same encoder, data, training and generation
+        plain_args.pop("num_layers")
+        self.assertEqual({k: v for k, v in attention_args.items() if not k.startswith("attention_")}, plain_args)
 
 if __name__ == "__main__":
     unittest.main()

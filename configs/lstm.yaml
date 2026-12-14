@@ -2,7 +2,7 @@
 # gru.yaml is identical except for `decoder`, so the comparison changes one thing only: the RNN type.
 
 task: caption
-decoder: lstm                 # lstm | gru | transformer, built by src.models.factory.build_decoder
+decoder: lstm                 # lstm | gru | lstm_attention | gru_attention | transformer, built by src.models.factory.build_decoder
 
 # Frozen Milestone 1 encoder: the final tuned EfficientNet-B0. Its last map is 1280 channels on a 7x7 grid,
 # so the decoder gets features of shape (B, 49, 1280).

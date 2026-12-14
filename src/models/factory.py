@@ -7,6 +7,7 @@ from torch import nn
 from src.models.classifier import BirdClassifier
 from src.models.encoder import ScratchEncoder
 from src.models.pretrained import EfficientNetEncoder, ResNetEncoder
+from src.models.attention_decoder import AttentionGRUDecoder, AttentionLSTMDecoder
 from src.models.rnn_decoder import GRUDecoder, LSTMDecoder
 
 ENCODERS = {
@@ -20,6 +21,8 @@ ENCODERS = {
 DECODERS = {
     "lstm": LSTMDecoder,
     "gru": GRUDecoder,
+    "lstm_attention": AttentionLSTMDecoder,
+    "gru_attention": AttentionGRUDecoder,
 }
 
 

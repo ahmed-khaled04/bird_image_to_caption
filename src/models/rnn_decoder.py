@@ -37,10 +37,14 @@ class RNNDecoder(nn.Module):
         self.init_hidden = nn.Linear(feature_dim, hidden_dim)
         # padding_idx: the <pad> vector stays all zeros and gets no gradient.
         self.embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=pad_id)
-        self.rnn = self._make_rnn(embed_dim, hidden_dim, num_layers,
+        self.rnn = self._make_rnn(self._rnn_input_size(embed_dim, feature_dim), hidden_dim, num_layers,
                                   dropout=dropout if num_layers > 1 else 0.0)  # torch only drops between layers
         self.dropout = nn.Dropout(dropout)
         self.output = nn.Linear(hidden_dim, vocab_size)
+
+    def _rnn_input_size(self, embed_dim: int, feature_dim: int) -> int:
+        """What the RNN reads each step: here only the word vector (the image came in through the state)."""
+        return embed_dim
 
     def _make_rnn(self, input_size: int, hidden_size: int, num_layers: int, dropout: float) -> nn.Module:
         raise NotImplementedError
@@ -73,9 +77,17 @@ class RNNDecoder(nn.Module):
         hidden, _ = self.rnn(embedded, state)             # (B, T, H)
         return self.output(self.dropout(hidden))          # (B, T, V)
 
-    def step(self, words: torch.Tensor, state):
-        """One generation step: the previous word of each caption (B,) and the RNN state -> scores for the
-        next word (B, V) and the new state. The same layers as forward, one position at a time."""
+    def extra_loss(self, tokens: torch.Tensor) -> torch.Tensor:
+        """Any loss term the decoder adds to the cross-entropy, for the last forward call on these input tokens.
+        None here; the attention decoders return their attention loss. The training loop can always do
+        loss = cross_entropy + decoder.extra_loss(inputs), whatever the decoder."""
+        return torch.zeros((), device=tokens.device)
+
+    def step(self, words: torch.Tensor, state, features: torch.Tensor):
+        """One generation step: the previous word of each caption (B,), the RNN state and the image features
+        (B, N, D) -> scores for the next word (B, V) and the new state. The same layers as forward, one position
+        at a time. This decoder only used the features for its starting state; attention decoders read them
+        at every step."""
         embedded = self.dropout(self.embedding(words)).unsqueeze(1)  # (B, 1, E): a sequence of length 1
         hidden, state = self.rnn(embedded, state)                    # (B, 1, H)
         return self.output(self.dropout(hidden.squeeze(1))), state   # (B, V)
@@ -102,7 +114,7 @@ class RNNDecoder(nn.Module):
         finished = torch.zeros_like(words, dtype=torch.bool)
         generated = []
         for _ in range(max_len):
-            scores, state = self.step(words, state)
+            scores, state = self.step(words, state, features)
             words = scores.argmax(dim=-1)                                 # greedy: the single best word
             words = words.masked_fill(finished, self.pad_id)              # rows already done only get <pad>
             generated.append(words)
@@ -127,7 +139,7 @@ class RNNDecoder(nn.Module):
         beams = [[]]                                                          # words of each beam so far
         finished = []                                                         # (score per word, caption)
         for _ in range(max_len):
-            log_probs, state = self.step(words, state)
+            log_probs, state = self.step(words, state, features.expand(words.size(0), -1, -1))  # same image per beam
             log_probs = torch.log_softmax(log_probs, dim=-1)                  # (beams, V)
             vocab_size = log_probs.size(1)
             candidates = (scores.unsqueeze(1) + log_probs).flatten()          # every beam x every next word
