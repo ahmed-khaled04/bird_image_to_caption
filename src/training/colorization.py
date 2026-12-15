@@ -68,7 +68,7 @@ def validate_one_epoch(model, loader, loss_fn, device):
     return _run_epoch(model, loader, loss_fn, device, "Validation")
 
 
-def fit(model, loaders, loss_fn, optimizer, device, epochs, *, seed=None):
+def fit(model, loaders, loss_fn, optimizer, device, epochs, *, seed=None, scheduler=None):
     """Train on train and select the lowest-loss epoch on validation.
 
     Move the model to the selected device before creating the optimizer. For
@@ -78,9 +78,15 @@ def fit(model, loaders, loss_fn, optimizer, device, epochs, *, seed=None):
 
     The returned best state is independent of the model, which retains its
     final epoch weights. Ties keep the earliest epoch.
+
+    The optional plateau scheduler steps on validation loss. History records
+    each optimizer group's learning rate after the scheduler step.
     """
     if isinstance(epochs, bool) or not isinstance(epochs, Integral) or epochs < 1:
         raise ValueError("epochs must be a positive integer")
+
+    if scheduler is not None and scheduler.optimizer is not optimizer:
+        raise ValueError("scheduler must use the same optimizer as fit")
 
     train_loader = loaders["train"]
     validation_loader = loaders["validation"]
@@ -102,8 +108,18 @@ def fit(model, loaders, loss_fn, optimizer, device, epochs, *, seed=None):
             best_epoch = epoch
             best_state = copy.deepcopy(model.state_dict())
 
+        if scheduler is not None:
+            scheduler.step(val_loss)
+        learning_rates = [group["lr"] for group in optimizer.param_groups]
+
         seconds = time.perf_counter() - start
-        history.append({"epoch": epoch, "train_loss": train_loss, "val_loss": val_loss, "seconds": seconds})
+        history.append({
+            "epoch": epoch,
+            "train_loss": train_loss,
+            "val_loss": val_loss,
+            "learning_rates": learning_rates,
+            "seconds": seconds,
+        })
         print(
             f"epoch {epoch}/{epochs} | train loss {train_loss:.4f} | "
             f"val loss {val_loss:.4f} | {seconds:.2f}s"
