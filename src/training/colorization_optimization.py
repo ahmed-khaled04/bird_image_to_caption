@@ -1,5 +1,8 @@
 """Loss, optimizer, and scheduler builders for RGB reconstruction."""
 
+import math
+from numbers import Real
+
 import torch
 from torch import nn
 
@@ -34,3 +37,46 @@ def build_loss(name="l1"):
     if name == "mse":
         return _RGBReconstructionLoss(nn.MSELoss(reduction="mean"))
     raise ValueError(f"Unsupported colorization loss {name!r}. Choose 'l1' or 'mse'.")
+
+
+_OPTIMIZERS = {"adamw": torch.optim.AdamW, "adam": torch.optim.Adam}
+
+
+def _is_finite_number(value):
+    return isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def build_optimizer(model, name="adamw", *, lr=0.001, weight_decay=0.0001, encoder=None, encoder_lr=None):
+    """Build an optimizer for trainable parameters, optionally with an encoder group.
+
+    Supply the model's encoder module alongside encoder_lr to give its
+    trainable parameters a separate rate. The rest use lr.
+    """
+    if not isinstance(name, str) or name not in _OPTIMIZERS:
+        raise ValueError(f"Unsupported colorization optimizer {name!r}. Choose 'adamw' or 'adam'.")
+    if not _is_finite_number(lr) or lr <= 0:
+        raise ValueError("lr must be finite and positive")
+    if not _is_finite_number(weight_decay) or weight_decay < 0:
+        raise ValueError("weight_decay must be finite and non-negative")
+
+    model_parameters = list(model.parameters())
+    trainable = [parameter for parameter in model_parameters if parameter.requires_grad]
+    if not trainable:
+        raise ValueError("Colorization model has no trainable parameters")
+
+    parameters = trainable
+    if encoder_lr is not None:
+        if not _is_finite_number(encoder_lr) or encoder_lr <= 0:
+            raise ValueError("encoder_lr must be finite and positive")
+        if not isinstance(encoder, nn.Module) or not any(encoder is module for module in model.modules()):
+            raise ValueError("encoder_lr requires an encoder module belonging to the model")
+        encoder_parameters = set(encoder.parameters())
+        encoder_group = [parameter for parameter in trainable if parameter in encoder_parameters]
+        other_group = [parameter for parameter in trainable if parameter not in encoder_parameters]
+        parameters = []
+        if encoder_group:
+            parameters.append({"params": encoder_group, "lr": float(encoder_lr)})
+        if other_group:
+            parameters.append({"params": other_group})
+
+    return _OPTIMIZERS[name](parameters, lr=float(lr), weight_decay=float(weight_decay))
