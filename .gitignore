@@ -36,3 +36,4 @@ outputs/checkpoints/
 CONTEXT.md
 CONTEXT.MD
 /outputs/dry_run/
+/models/colorization/*/summary.json*

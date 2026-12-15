@@ -6,6 +6,7 @@ import yaml
 
 from src.augmentation import run_augmentation_demo
 from src.cleaning import run_cleaning
+from src.colorization_config import DEFAULTS as COLORIZATION_DEFAULTS, add_colorization_arguments
 from src.data.loader import load_cub, summarize
 from src.eda import run_caption_eda, run_class_eda, run_image_eda
 from src.evaluation.report import run_evaluation
@@ -54,7 +55,7 @@ def training_runner(args, parser):
     return train_fn
 
 
-def main() -> None:
+def main(argv=None) -> None:
     # captions contain characters like U+FFFD; print them as � instead of crashing on
     # consoles or redirected output that cannot encode them (e.g. cp1252 on Windows)
     sys.stdout.reconfigure(errors="backslashreplace")
@@ -139,8 +140,21 @@ def main() -> None:
     evidence.add_argument("--checkpoint-dir", help="Directory containing recovered/relocated weights")
     evidence.add_argument("--out-dir", default="outputs/tracking_evidence")
 
-    args = parser.parse_args()
-    if args.command == "predict":
+    colorization = sub.add_parser("colorization-train", help="Train or resume a grayscale-to-RGB colorization model")
+    add_colorization_arguments(colorization)
+
+    args = parser.parse_args(argv)
+    if args.command == "colorization-train":
+        from src.colorization_experiment import run_colorization_experiment
+
+        overrides = {key: value for key, value in vars(args).items()
+                     if key in COLORIZATION_DEFAULTS and value is not None}
+        try:
+            result = run_colorization_experiment(config_path=args.config, overrides=overrides, resume_from=args.resume)
+        except (OSError, ValueError) as error:
+            colorization.error(str(error))
+        print("Experiment summary:", result["summary_path"])
+    elif args.command == "predict":
         from src.predict import run_prediction
         run_prediction(args)
     elif args.command == "gradcam":

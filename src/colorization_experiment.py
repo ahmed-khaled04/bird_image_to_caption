@@ -2,6 +2,7 @@
 
 import hashlib
 from importlib import import_module
+import json
 from pathlib import Path
 import random
 
@@ -14,6 +15,7 @@ from src.data.loaders import build_colorization_dataloaders
 from src.experiment import pick_device
 from src.models.colorization_encoder import ColorizationEncoder, PHASE_ONE_RUN
 from src.training.colorization import fit
+from src.training.colorization_checkpoints import load_colorization_checkpoint
 from src.training.colorization_optimization import build_loss, build_optimizer, build_scheduler
 
 
@@ -69,9 +71,28 @@ def _load_training_splits(data_dir, limit):
     return splits, dataset_config
 
 
-def run_colorization_experiment(*, config_path=None, overrides=None, model_factory=None):
-    """Resolve settings, construct the production model, and train on train/validation."""
-    settings = resolve_settings(config_path, overrides)
+def _resume_settings(config_path, overrides, resume_from):
+    checkpoint = load_colorization_checkpoint(resume_from)
+    if checkpoint["kind"] != "latest":
+        raise ValueError("Resume training from a latest colorization checkpoint")
+    run_config = checkpoint["metadata"].get("run_config")
+    if not isinstance(run_config, dict) or not isinstance(run_config.get("cli_settings"), dict):
+        raise ValueError("Resume requires a latest checkpoint from colorization-train with CLI settings")
+    settings = resolve_settings(
+        config_path, overrides, saved=run_config["cli_settings"], target_epochs=checkpoint["target_epochs"],
+    )
+    if settings["epochs"] <= checkpoint["epoch"]:
+        raise ValueError(f"epochs must be greater than the checkpoint's completed epoch ({checkpoint['epoch']})")
+    return settings
+
+
+def run_colorization_experiment(*, config_path=None, overrides=None, resume_from=None, model_factory=None):
+    """Train or continue a colorization experiment and publish its experiment summary."""
+    if resume_from is None:
+        settings = resolve_settings(config_path, overrides)
+    else:
+        resume_from = Path(resume_from).expanduser().resolve()
+        settings = _resume_settings(config_path, overrides, resume_from)
     if settings["checkpoint_dir"] == settings["log_dir"]:
         raise ValueError("checkpoint_dir and log_dir must be different directories")
 
@@ -110,7 +131,28 @@ def run_colorization_experiment(*, config_path=None, overrides=None, model_facto
         "dataset": dataset_config,
         "phase_one_checkpoint": {"path": str(checkpoint_path), "run": PHASE_ONE_RUN, "sha256": digest},
     }
-    return fit(
+    trained = fit(
         model, loaders, loss, optimizer, device, epochs, seed=seed, scheduler=scheduler,
         checkpoint_dir=settings["checkpoint_dir"], tensorboard_dir=settings["log_dir"], run_config=run_config,
+        resume_from=resume_from,
     )
+    summary = {
+        "settings": {**settings, "epochs": epochs},
+        "device": str(device),
+        "resumed_from": str(resume_from) if resume_from is not None else None,
+        "metadata": trained["metadata"],
+        "history": trained["history"],
+        "best_epoch": trained["best_epoch"],
+        "best_val_loss": trained["best_val_loss"],
+        "best_checkpoint_path": trained["best_checkpoint_path"],
+        "latest_checkpoint_path": trained["latest_checkpoint_path"],
+        "tensorboard_dir": trained["tensorboard_dir"],
+    }
+    summary_path = Path(trained["latest_checkpoint_path"]).with_name("summary.json")
+    temporary = summary_path.with_suffix(".json.tmp")
+    try:
+        temporary.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        temporary.replace(summary_path)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return {**summary, "summary_path": str(summary_path)}
