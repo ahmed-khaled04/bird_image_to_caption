@@ -15,21 +15,43 @@ classifier before extracting its trained stages. The colorization forward pass
 contains only those stages. This preserves the spatial grid that global average
 pooling would collapse before the classification layer.
 
+## DataLoader to encoder
+
+`build_colorization_dataloaders` applies the split's spatial transform before
+creating each aligned pair. It yields a float32 grayscale batch `(B, 1, H, W)`
+and a float32 RGB target `(B, 3, H, W)`, both in `[0, 1]`.
+
+EfficientNet-B0's first convolution has weights for three input channels.
+`prepare_colorization_input` repeats each grayscale value across three channels
+and applies `(value - mean) / std` with the same per-channel ImageNet statistics
+used in Phase 1. The repeated values are identical before normalization. The
+different channel statistics put them on the scale the encoder was trained with.
+The result is `(B, 3, H, W)` on the input's device and with its floating-point
+dtype. Preparation leaves image geometry intact.
+
 ```python
-import torch
+from src.data.loaders import build_colorization_dataloaders
+from src.data.transforms import prepare_colorization_input
 from src.models.colorization_encoder import ColorizationEncoder
 
-encoder = ColorizationEncoder(freeze=True)
-images = torch.zeros(1, 3, 224, 224)  # example tensor for an interface check
-with torch.inference_mode():
-    features = encoder(images)
+# splits is the prepared CUB DatasetDict.
+loaders = build_colorization_dataloaders(splits, image_size=224)
+encoder = ColorizationEncoder(freeze=True).to(device)
+
+grayscale, rgb_target = next(iter(loaders["train"]))
+features = encoder(prepare_colorization_input(grayscale.to(device)))
+rgb_target = rgb_target.to(device)  # Keep [0, 1] RGB values for the colorization loss.
 ```
 
-Use `freeze=True` to keep weights and BatchNorm running statistics fixed, even
-when a parent model enters training mode. Use `freeze=False` to let the training
-optimizer fine-tune the backbone from the same checkpoint. The caller handles
-input preparation, including grayscale conversion to three channels and the
-Phase 1 normalization, in COL-03.
+Use the same preparation during evaluation and inference. For standalone
+inference, resize and crop as needed before supplying a batched grayscale
+tensor in `[0, 1]`. Match the encoder device and input dtype.
+
+Use `freeze=True` to keep weights and BatchNorm running statistics fixed even
+when a parent model enters training mode. For fine-tuning, construct the encoder
+with `freeze=False`, include its parameters in the optimizer, and keep autograd
+enabled during the training forward pass. For evaluation or inference, use
+`encoder.eval()` with `torch.inference_mode()`.
 
 ## Decoder interface
 
