@@ -1,13 +1,16 @@
 """Portable epoch-boundary checkpoints for colorization."""
 
 from datetime import datetime, timezone
+import json
 import math
 import os
 from pathlib import Path
 import pickle
+import random
 import tempfile
 from uuid import uuid4
 
+import numpy as np
 import torch
 
 
@@ -122,3 +125,145 @@ def load_colorization_checkpoint(path):
     if kind == "latest" and _valid_latest(checkpoint):
         return checkpoint
     raise ValueError(f"{path}: malformed colorization checkpoint")
+
+
+def _class_name(instance):
+    cls = type(instance)
+    return f"{cls.__module__}.{cls.__qualname__}"
+
+
+def _tensor_layout(state):
+    return {name: [list(tensor.shape), str(tensor.dtype)] for name, tensor in state.items()}
+
+
+def _scheduler_config(scheduler):
+    if scheduler is None:
+        return None
+    if not isinstance(scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
+        raise ValueError("Colorization checkpointing supports ReduceLROnPlateau or no scheduler")
+    keys = ("mode", "factor", "patience", "threshold", "threshold_mode", "cooldown", "min_lrs", "eps")
+    return {"class": _class_name(scheduler), **{key: getattr(scheduler, key) for key in keys}}
+
+
+def run_metadata(model, loss_fn, optimizer, scheduler, loaders, run_config, seed):
+    """Describe the caller-built objects and record their original settings."""
+    if run_config is not None and not isinstance(run_config, dict):
+        raise ValueError("run_config must be a dictionary of JSON-compatible settings")
+    config = {} if run_config is None else run_config
+    named_parameters = dict(model.named_parameters())
+    names = {id(parameter): name for name, parameter in named_parameters.items()}
+    try:
+        groups = [
+            {**group, "params": [names[id(parameter)] for parameter in group["params"]]}
+            for group in optimizer.param_groups
+        ]
+    except KeyError as error:
+        raise ValueError("Optimizer contains a parameter outside the colorization model") from error
+    encoder = getattr(model, "encoder", None)
+    freeze = getattr(encoder, "frozen", config.get("freeze"))
+    if "freeze" in config and config["freeze"] != freeze:
+        raise ValueError("run_config freeze setting differs from the model encoder")
+
+    metadata = {
+        "architecture": {"class": _class_name(model), "modules": repr(model), "state": _tensor_layout(model.state_dict())},
+        "trainable_parameters": [name for name, parameter in named_parameters.items() if parameter.requires_grad],
+        "encoder_freeze": freeze,
+        "phase_one_checkpoint": config.get("phase_one_checkpoint"),
+        "run_config": config,
+        "loss": {
+            "class": _class_name(loss_fn),
+            "module": repr(loss_fn) if isinstance(loss_fn, torch.nn.Module) else None,
+            "reduction": getattr(loss_fn, "reduction", None),
+        },
+        "optimizer": {"class": _class_name(optimizer), "groups": groups},
+        "scheduler": _scheduler_config(scheduler),
+        "loaders": {
+            split: {key: getattr(loaders[split], key, None)
+                    for key in ("batch_size", "drop_last", "num_workers", "persistent_workers")}
+            for split in ("train", "validation")
+        },
+        "seed": seed,
+    }
+    try:
+        return json.loads(json.dumps(metadata, allow_nan=False))
+    except (TypeError, ValueError) as error:
+        raise ValueError("Colorization run and optimizer settings must be JSON-compatible") from error
+
+
+def _loader_generators(loaders):
+    for split in ("train", "validation"):
+        loader = loaders[split]
+        for name, owner in (("loader", loader), ("sampler", getattr(loader, "sampler", None))):
+            generator = getattr(owner, "generator", None)
+            if isinstance(generator, torch.Generator):
+                yield f"{split}.{name}", generator
+
+
+def capture_rng(loaders, device):
+    device = torch.device(device)
+    backend = None
+    if device.type == "cuda":
+        backend = torch.cuda.get_rng_state(device)
+    elif device.type == "mps":
+        backend = torch.mps.get_rng_state()
+    name, keys, position, has_gauss, cached_gauss = np.random.get_state()
+    return {
+        "python": random.getstate(),
+        "numpy": (name, keys.tolist(), position, has_gauss, cached_gauss),
+        "torch": torch.get_rng_state(),
+        "backend_type": device.type,
+        "backend": backend,
+        "loaders": {name: generator.get_state() for name, generator in _loader_generators(loaders)},
+    }
+
+
+def _restore_rng(state, loaders, device):
+    device = torch.device(device)
+    generators = dict(_loader_generators(loaders))
+    if generators.keys() != state["loaders"].keys():
+        raise ValueError("DataLoader generators differ from the checkpoint")
+    for name, generator in generators.items():
+        generator.set_state(state["loaders"][name])
+    random.setstate(state["python"])
+    name, keys, position, has_gauss, cached_gauss = state["numpy"]
+    np.random.set_state((name, np.asarray(keys, dtype=np.uint32), position, has_gauss, cached_gauss))
+    torch.set_rng_state(state["torch"])
+    if state["backend_type"] == device.type:
+        if device.type == "cuda":
+            torch.cuda.set_rng_state(state["backend"], device)
+        elif device.type == "mps":
+            torch.mps.set_rng_state(state["backend"])
+
+
+def restore_training(checkpoint, model, optimizer, scheduler, metadata, loaders, device):
+    """Restore into prebuilt objects on the selected device."""
+    saved = checkpoint["metadata"]
+    for key, current in metadata.items():
+        if key not in saved or saved[key] != current:
+            raise ValueError(f"Incompatible colorization checkpoint setting: {key}")
+
+    try:
+        for key in ("model_state", "best_state"):
+            if _tensor_layout(checkpoint[key]) != metadata["architecture"]["state"]:
+                raise ValueError(f"{key} does not match the colorization architecture")
+        optimizer_state = checkpoint["optimizer_state"]
+        for group, original in zip(optimizer_state["param_groups"], metadata["optimizer"]["groups"], strict=True):
+            if len(group["params"]) != len(original["params"]):
+                raise ValueError("Optimizer group sizes differ from the checkpoint metadata")
+        scheduler_state = checkpoint["scheduler_state"]
+        if scheduler is not None:
+            current_state = scheduler.state_dict()
+            settings = metadata["scheduler"].keys() - {"class"}
+            if (not isinstance(scheduler_state, dict) or scheduler_state.keys() != current_state.keys()
+                    or any(scheduler_state[key] != current_state[key] for key in settings)):
+                raise ValueError("Malformed scheduler state")
+        elif scheduler_state is not None:
+            raise ValueError("Unexpected scheduler state")
+
+        model.load_state_dict(checkpoint["model_state"], strict=True)
+        optimizer.load_state_dict(optimizer_state)
+        if scheduler is not None:
+            scheduler.load_state_dict(scheduler_state)
+        _restore_rng(checkpoint["rng"], loaders, device)
+    except (AttributeError, IndexError, KeyError, OverflowError, RuntimeError, TypeError, ValueError) as error:
+        raise ValueError(f"Could not restore colorization checkpoint: {error}") from error

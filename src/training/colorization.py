@@ -3,9 +3,19 @@
 import copy
 import math
 import time
+from pathlib import Path
 from numbers import Integral
 
 import torch
+
+from src.training.colorization_checkpoints import (
+    ColorizationCheckpoints,
+    capture_rng,
+    experiment_id,
+    load_colorization_checkpoint,
+    restore_training,
+    run_metadata,
+)
 
 
 def _reconstruction_loss(model, grayscale, rgb_target, loss_fn, split, batch_number):
@@ -68,7 +78,8 @@ def validate_one_epoch(model, loader, loss_fn, device):
     return _run_epoch(model, loader, loss_fn, device, "Validation")
 
 
-def fit(model, loaders, loss_fn, optimizer, device, epochs, *, seed=None, scheduler=None):
+def fit(model, loaders, loss_fn, optimizer, device, epochs, *, seed=None, scheduler=None,
+        checkpoint_dir=None, resume_from=None, run_config=None):
     """Train on train and select the lowest-loss epoch on validation.
 
     Move the model to the selected device before creating the optimizer. For
@@ -80,7 +91,9 @@ def fit(model, loaders, loss_fn, optimizer, device, epochs, *, seed=None, schedu
     final epoch weights. Ties keep the earliest epoch.
 
     The optional plateau scheduler steps on validation loss. History records
-    each optimizer group's learning rate after the scheduler step.
+    each optimizer group's learning rate before and after the scheduler step.
+    Checkpointing is enabled by a checkpoint root or a latest checkpoint to
+    resume from. On resume, epochs is the total target epoch count.
     """
     if isinstance(epochs, bool) or not isinstance(epochs, Integral) or epochs < 1:
         raise ValueError("epochs must be a positive integer")
@@ -90,16 +103,37 @@ def fit(model, loaders, loss_fn, optimizer, device, epochs, *, seed=None, schedu
 
     train_loader = loaders["train"]
     validation_loader = loaders["validation"]
-    if seed is not None:
-        torch.manual_seed(seed)
-
     history = []
     best_val_loss = math.inf
     best_epoch = None
     best_state = None
+    checkpoints = None
+    start_epoch = 1
 
-    for epoch in range(1, epochs + 1):
+    if checkpoint_dir is not None or resume_from is not None:
+        checkpoint = load_colorization_checkpoint(resume_from) if resume_from is not None else None
+        if checkpoint is not None and checkpoint["kind"] != "latest":
+            raise ValueError("Resume training from a latest colorization checkpoint")
+        recorded_seed = checkpoint["metadata"].get("seed") if checkpoint is not None else torch.initial_seed()
+        metadata = run_metadata(model, loss_fn, optimizer, scheduler, loaders, run_config,
+                                seed if seed is not None else recorded_seed)
+        if checkpoint is not None:
+            start_epoch = checkpoint["epoch"] + 1
+            if epochs < start_epoch:
+                raise ValueError("epochs must be greater than the checkpoint's completed epoch")
+            restore_training(checkpoint, model, optimizer, scheduler, metadata, loaders, device)
+            history = checkpoint["history"]
+            best_epoch = checkpoint["best_epoch"]
+            best_val_loss = checkpoint["best_val_loss"]
+            best_state = checkpoint["best_state"]
+        root = checkpoint_dir if checkpoint_dir is not None else Path(resume_from).expanduser().resolve().parent.parent
+        checkpoints = ColorizationCheckpoints(root, experiment_id())
+    if resume_from is None and seed is not None:
+        torch.manual_seed(seed)
+
+    for epoch in range(start_epoch, epochs + 1):
         start = time.perf_counter()
+        learning_rates_used = [float(group["lr"]) for group in optimizer.param_groups]
         train_loss = train_one_epoch(model, train_loader, loss_fn, optimizer, device)
         val_loss = validate_one_epoch(model, validation_loader, loss_fn, device)
 
@@ -110,24 +144,35 @@ def fit(model, loaders, loss_fn, optimizer, device, epochs, *, seed=None, schedu
 
         if scheduler is not None:
             scheduler.step(val_loss)
-        learning_rates = [group["lr"] for group in optimizer.param_groups]
+        learning_rates = [float(group["lr"]) for group in optimizer.param_groups]
 
         seconds = time.perf_counter() - start
         history.append({
             "epoch": epoch,
             "train_loss": train_loss,
             "val_loss": val_loss,
+            "learning_rates_used": learning_rates_used,
             "learning_rates": learning_rates,
             "seconds": seconds,
         })
+        if checkpoints is not None:
+            checkpoints.save_epoch(
+                model=model, optimizer=optimizer, scheduler=scheduler, history=history,
+                best_state=best_state, best_epoch=best_epoch, best_val_loss=best_val_loss,
+                metadata=metadata, rng=capture_rng(loaders, device),
+            )
         print(
             f"epoch {epoch}/{epochs} | train loss {train_loss:.4f} | "
             f"val loss {val_loss:.4f} | {seconds:.2f}s"
         )
 
-    return {
+    result = {
         "history": history,
         "best_val_loss": best_val_loss,
         "best_epoch": best_epoch,
         "best_state": best_state,
     }
+
+    if checkpoints is not None:
+        result.update(best_checkpoint_path=str(checkpoints.best), latest_checkpoint_path=str(checkpoints.latest))
+    return result
