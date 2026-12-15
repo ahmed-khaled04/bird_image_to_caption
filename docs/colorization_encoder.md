@@ -66,3 +66,25 @@ attributes expose the same stage order in code.
 | 2 | 40 | 8 | `(B, 40, 28, 28)` |
 | 3 | 112 | 16 | `(B, 112, 14, 14)` |
 | 4 | 1280 | 32 | `(B, 1280, 7, 7)` |
+
+## Training integration
+
+The complete model's `forward(grayscale)` accepts the loader's raw
+`(B, 1, H, W)` float32 batch. It calls `prepare_colorization_input` once,
+extracts encoder features once, and runs decoder reconstruction once to return
+`(B, 3, H, W)` RGB predictions against targets in `[0, 1]`. The trainer passes
+grayscale through directly and requires the prediction and target shapes to match.
+
+Use `src.experiment.pick_device()` to select CUDA, MPS, or CPU. Seed PyTorch
+before constructing the model, and pass the same seed to
+`build_colorization_dataloaders` for shuffle and worker seeding. Move the
+complete model to the selected device before constructing an optimizer for its
+trainable parameters. Call
+`src.training.colorization.fit(model, loaders, loss_fn, optimizer, device, epochs, seed=seed)`
+with a loss that returns a scalar batch mean, such as `torch.nn.L1Loss()`.
+
+The trainer reads the `train` and `validation` splits. Its history contains both
+losses and elapsed seconds for each epoch. The result also includes the
+one-based best epoch, its validation loss, and an independent in-memory state
+dictionary. To use the selected weights, call
+`model.load_state_dict(result["best_state"])`.
