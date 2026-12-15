@@ -192,6 +192,8 @@ def fit(model, loaders, loss_fn, optimizer, device, epochs, *, seed=None, schedu
         "best_state": best_state,
     }
 
+    if checkpoint_dir is not None or resume_from is not None or tensorboard_dir is not None:
+        result["metadata"] = metadata
     if checkpoints is not None:
         result.update(best_checkpoint_path=str(checkpoints.best), latest_checkpoint_path=str(checkpoints.latest))
     if log_dir is not None:
