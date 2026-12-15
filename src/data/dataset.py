@@ -2,6 +2,9 @@
 import torch
 from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import Dataset
+from torchvision.transforms.functional import to_tensor
+
+from src.data.transforms import to_rgb
 
 # 99th percentile of cleaned train caption length in words (median 14, max 66): truncates 1% of captions.
 DEFAULT_MAX_WORDS = 32
@@ -20,6 +23,30 @@ class ClassificationDataset(Dataset):
     def __getitem__(self, index: int):
         row = self.split[index]
         return self.transform(row["image"]), row["label"]
+
+
+class ColorizationDataset(Dataset):
+    """One (grayscale input, RGB target) pair per image in a prepared split.
+
+    The optional transform takes and returns an RGB PIL image. It runs once on the
+    source image so the input and target have the same crop, rotation, and flip.
+    The two tensors have shapes (1, H, W) and (3, H, W) and values in [0, 1].
+    A three-channel encoder can repeat the grayscale channel and apply its own
+    normalization at the model boundary.
+    """
+
+    def __init__(self, split, transform=None):
+        self.images = split.select_columns(["image"])
+        self.transform = transform
+
+    def __len__(self) -> int:
+        return len(self.images)
+
+    def __getitem__(self, index: int):
+        image = to_rgb(self.images[index]["image"])
+        if self.transform is not None:
+            image = self.transform(image)
+        return to_tensor(image.convert("L")), to_tensor(image)
 
 
 class CaptionDataset(Dataset):
