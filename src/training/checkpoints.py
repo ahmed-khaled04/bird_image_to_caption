@@ -119,9 +119,14 @@ def save_checkpoint(model, run, epoch, validation_metric, class_labels, state_di
 
 def load_checkpoint(path, device="cpu"):
     """Restore new .pth and legacy run/state_dict .pt files, without downloading weights."""
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    return restore_classifier(checkpoint, device)
+
+
+def restore_classifier(checkpoint, device="cpu"):
+    """Rebuild a classifier from a loaded checkpoint and strictly restore its weights."""
     from src.models.factory import build_classifier
 
-    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     run = checkpoint["run"]
     kwargs = dict(run.get("encoder_kwargs", {}))
     if run["encoder"] != "scratch":
