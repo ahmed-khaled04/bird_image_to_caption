@@ -3,9 +3,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from datasets import Dataset
+from PIL import Image
 import torch
 from torch import nn
 
+from src.data.loaders import build_colorization_dataloaders
+from src.data.transforms import prepare_colorization_input
 from src.models.colorization_encoder import ColorizationEncoder, PHASE_ONE_RUN
 from src.models.factory import build_classifier
 from src.training.checkpoints import load_checkpoint
@@ -48,6 +52,36 @@ class ColorizationEncoderTests(unittest.TestCase):
                          [(1, 16, 112, 112), (1, 24, 56, 56), (1, 40, 28, 28), (1, 112, 14, 14), (1, 1280, 7, 7)])
         for feature, reference in zip(features, expected):
             torch.testing.assert_close(feature, reference, rtol=0, atol=0)
+
+    def test_colorization_loader_feeds_frozen_encoder(self):
+        split = Dataset.from_dict({"image": [Image.new("RGB", (256, 256), color) for color in ("red", "blue")]})
+        loaders = build_colorization_dataloaders({"validation": split}, batch_size=2, num_workers=0)
+        grayscale, rgb_target = next(iter(loaders["validation"]))
+        gray_before, rgb_before = grayscale.clone(), rgb_target.clone()
+        encoder = ColorizationEncoder(self.checkpoint, freeze=True)
+        encoder.train()
+
+        features = encoder(prepare_colorization_input(grayscale))
+
+        self.assertFalse(encoder.training)
+        self.assertEqual([tuple(feature.shape) for feature in features],
+                         [(2, 16, 112, 112), (2, 24, 56, 56), (2, 40, 28, 28), (2, 112, 14, 14), (2, 1280, 7, 7)])
+        self.assertTrue(all(torch.isfinite(feature).all() for feature in features))
+        self.assertTrue(all(not feature.requires_grad for feature in features))
+        torch.testing.assert_close(grayscale, gray_before, rtol=0, atol=0)
+        torch.testing.assert_close(rgb_target, rgb_before, rtol=0, atol=0)
+
+    def test_grayscale_preparation_preserves_fine_tuning_gradients(self):
+        encoder = ColorizationEncoder(self.checkpoint, freeze=False)
+        grayscale = torch.linspace(0, 1, 2 * 32 * 32).reshape(2, 1, 32, 32).requires_grad_()
+        features = encoder(prepare_colorization_input(grayscale))
+
+        features[-1].square().mean().backward()
+
+        for gradient in (grayscale.grad, next(encoder.parameters()).grad):
+            self.assertIsNotNone(gradient)
+            self.assertTrue(torch.isfinite(gradient).all())
+            self.assertGreater(gradient.abs().max().item(), 0)
 
     def test_missing_checkpoint_reports_recovery(self):
         with self.assertRaisesRegex(FileNotFoundError, "Google Drive"):
