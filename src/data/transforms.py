@@ -1,4 +1,4 @@
-"""Image transforms for the train split. Validation and test get no augmentation."""
+"""Image preprocessing for training, validation, and test."""
 from torchvision import transforms as T
 
 
@@ -9,6 +9,29 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 def to_rgb(image):
     """8 images are stored as grayscale (mode L); the models expect three channels."""
     return image.convert("RGB")
+
+
+def _train_geometry(image_size: int) -> list:
+    return [
+        T.RandomRotation(15),
+        T.RandomResizedCrop(image_size, scale=(0.5, 1.0), ratio=(3 / 4, 4 / 3)),
+        T.RandomHorizontalFlip(),
+    ]
+
+
+def _eval_geometry(image_size: int) -> list:
+    resize = round(image_size * 256 / 224)
+    return [T.Resize(resize), T.CenterCrop(image_size)]
+
+
+def colorization_transform(image_size: int = 224, *, augment: bool = False) -> T.Compose:
+    """Spatial preprocessing for the RGB image before the grayscale/RGB pair is made.
+
+    Training can opt into rotation, crop, and flip. The deterministic path
+    uses resize and center crop. Both preserve the source colors.
+    """
+    geometry = _train_geometry(image_size) if augment else _eval_geometry(image_size)
+    return T.Compose(geometry)
 
 
 def train_augmentation(image_size: int = 224) -> T.Compose:
@@ -23,9 +46,7 @@ def train_augmentation(image_size: int = 224) -> T.Compose:
     """
     return T.Compose([
         T.Lambda(to_rgb),
-        T.RandomRotation(15),
-        T.RandomResizedCrop(image_size, scale=(0.5, 1.0), ratio=(3 / 4, 4 / 3)),
-        T.RandomHorizontalFlip(),
+        *_train_geometry(image_size),
         T.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.02),
     ])
 
@@ -47,5 +68,4 @@ def eval_transform(image_size: int = 224) -> T.Compose:
     standard ImageNet evaluation setup, which keeps the bird in the frame and matches what the pretrained
     models saw. Same normalization as train.
     """
-    resize = round(image_size * 256 / 224)
-    return T.Compose([T.Lambda(to_rgb), T.Resize(resize), T.CenterCrop(image_size), to_model_input()])
+    return T.Compose([T.Lambda(to_rgb), *_eval_geometry(image_size), to_model_input()])
