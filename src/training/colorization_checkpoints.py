@@ -39,9 +39,12 @@ def _atomic_save(payload, path):
 class ColorizationCheckpoints:
     """Own the best and latest paths for one invocation."""
 
-    def __init__(self, root, run_id):
+    def __init__(self, root, run_id, *, target_epochs, resume_from):
         directory = Path(root).expanduser().resolve() / run_id
         directory.mkdir(parents=True, exist_ok=False)
+        self.run_id = run_id
+        self.target_epochs = int(target_epochs)
+        self.resume_from = str(Path(resume_from).expanduser().resolve()) if resume_from is not None else None
         self.best = directory / "best.pth"
         self.latest = directory / "latest.pth"
 
@@ -49,6 +52,9 @@ class ColorizationCheckpoints:
                    metadata, rng):
         common = {
             "format_version": FORMAT_VERSION,
+            "run_id": self.run_id,
+            "target_epochs": self.target_epochs,
+            "resumed_from": self.resume_from,
             "metadata": metadata,
             "best_epoch": best_epoch,
             "best_val_loss": best_val_loss,
@@ -105,16 +111,19 @@ def load_colorization_checkpoint(path):
     path = Path(path).expanduser()
     try:
         checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-    except (EOFError, OSError, RuntimeError, ValueError, pickle.UnpicklingError) as error:
+    except (EOFError, IndexError, OSError, RuntimeError, ValueError, pickle.UnpicklingError) as error:
         if isinstance(error, FileNotFoundError):
             raise
         raise ValueError(f"{path}: could not read colorization checkpoint") from error
 
-    if not isinstance(checkpoint, dict) or checkpoint.get("format_version") != FORMAT_VERSION:
+    if (not isinstance(checkpoint, dict) or type(checkpoint.get("format_version")) is not int
+            or checkpoint["format_version"] != FORMAT_VERSION):
         raise ValueError(f"{path}: unsupported colorization checkpoint format or version")
     epoch = checkpoint.get("epoch")
     best_epoch = checkpoint.get("best_epoch")
     if (type(epoch) is not int or type(best_epoch) is not int or not 1 <= best_epoch <= epoch
+            or type(checkpoint.get("target_epochs")) is not int or checkpoint["target_epochs"] < epoch
+            or not isinstance(checkpoint.get("run_id"), str)
             or not _finite(checkpoint.get("best_val_loss"))
             or not isinstance(checkpoint.get("metadata"), dict)
             or not isinstance(checkpoint.get("model_state"), dict)):
@@ -160,7 +169,9 @@ def run_metadata(model, loss_fn, optimizer, scheduler, loaders, run_config, seed
     except KeyError as error:
         raise ValueError("Optimizer contains a parameter outside the colorization model") from error
     encoder = getattr(model, "encoder", None)
-    freeze = getattr(encoder, "frozen", config.get("freeze"))
+    freeze = config.get("freeze")
+    if isinstance(encoder, torch.nn.Module):
+        freeze = getattr(encoder, "frozen", not any(parameter.requires_grad for parameter in encoder.parameters()))
     if "freeze" in config and config["freeze"] != freeze:
         raise ValueError("run_config freeze setting differs from the model encoder")
 

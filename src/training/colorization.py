@@ -134,7 +134,7 @@ def fit(model, loaders, loss_fn, optimizer, device, epochs, *, seed=None, schedu
             root = checkpoint_dir
             if root is None:
                 root = Path(resume_from).expanduser().resolve().parent.parent
-            checkpoints = ColorizationCheckpoints(root, run_id)
+            checkpoints = ColorizationCheckpoints(root, run_id, target_epochs=epochs, resume_from=resume_from)
     if resume_from is None and seed is not None:
         torch.manual_seed(seed)
 

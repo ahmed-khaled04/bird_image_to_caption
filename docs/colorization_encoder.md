@@ -137,3 +137,72 @@ PyTorch optimizer and scheduler objects with `state_dict()` and
 `load_state_dict()` methods for future checkpoint restoration. Restoration
 will need matching optimizer groups in the same order and a scheduler
 constructed against that optimizer.
+
+## Checkpoints and TensorBoard
+
+Enable either output by passing its root directory to `fit`. Each invocation
+chooses a unique run directory. The model must already be on the selected device
+when the optimizer is built. Use `run_config` for JSON-compatible architecture,
+data, and experiment settings. Record the Phase 1 encoder checkpoint as a path
+or identifier in `phase_one_checkpoint`, ideally with a checksum. For a model
+that exposes its encoder as `model.encoder`, the trainer records its freeze state.
+Supply `freeze` in the configuration when the model exposes the encoder differently.
+
+```python
+run_config = {
+    "architecture": "my colorization model",
+    "freeze": True,
+    "phase_one_checkpoint": "name-or-checksum-of-phase-one-checkpoint",
+}
+result = fit(
+    model, loaders, loss_fn, optimizer, device, 10,
+    seed=seed, scheduler=scheduler, run_config=run_config,
+    checkpoint_dir="models/colorization",
+    tensorboard_dir="outputs/tensorboard/colorization",
+)
+```
+
+- **`best.pth`** contains the weights from the lowest validation-loss epoch.
+  It can be loaded into a matching model with
+  `model.load_state_dict(load_colorization_checkpoint(path)["model_state"])`.
+  Import the reader from `src.training.colorization_checkpoints`.
+- **`latest.pth`** contains the most recently completed epoch, its model weights,
+  optimizer and scheduler states, epoch history, an independent best-weight
+  snapshot, run metadata, and random states. Each file is written to a temporary
+  file first and published with an atomic replacement. The latest file is
+  published first and is sufficient to resume if the best-file write fails.
+
+After an interruption, recreate the model, optimizer, scheduler, and train and
+validation loaders with the original settings. Call `fit` with
+`resume_from="/path/to/latest.pth"` and a total target epoch count greater than the
+saved epoch. For example, passing `epochs=10` after epoch 4 starts at epoch 5 and
+runs through epoch 10. The optimizer restores its running gradient statistics
+and current group rates. The scheduler restores how long validation loss has
+stalled. Supply the same `run_config` with a matching model, ordered optimizer
+groups, and scheduler settings. The continuation gets a new directory, so
+the source files stay available. With no new checkpoint root, the continuation
+uses the root containing the original run directory.
+
+The results contain `latest_checkpoint_path`, `best_checkpoint_path`, and
+`tensorboard_dir` for the outputs you enabled. With TensorBoard enabled on a
+continuation, its new log contains completed epochs replayed from the checkpoint
+once, followed by new epochs. The original log is retained. Scalars include
+losses, running best validation loss and best epoch, duration, and each group's
+`learning_rate/used/*` and `learning_rate/next/*` curves. The Text tab shows
+the configuration, resume source, and published checkpoint paths.
+
+```bash
+.venv/bin/tensorboard --logdir outputs/tensorboard/colorization --host 127.0.0.1 --port 6006
+```
+
+Open <http://localhost:6006>. Adjust `--logdir` to point to your chosen log root
+or a single run directory.
+
+This is epoch-boundary recovery. Work from a partially completed epoch is
+repeated from the latest published state. The trainer restores Python and NumPy
+global RNGs, PyTorch CPU and same-backend CUDA or MPS RNG for the selected device,
+and explicit train and validation loader and sampler generators. Exact
+reproduction also requires the same data, ordering, software, and deterministic
+operations. Persistent workers keep their own RNG states, and custom generators
+inside datasets or transforms are outside this snapshot. Different devices can
+produce different numerical results.
