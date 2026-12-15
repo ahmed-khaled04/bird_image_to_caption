@@ -1,7 +1,7 @@
 """Loss, optimizer, and scheduler builders for RGB reconstruction."""
 
 import math
-from numbers import Real
+from numbers import Integral, Real
 
 import torch
 from torch import nn
@@ -80,3 +80,18 @@ def build_optimizer(model, name="adamw", *, lr=0.001, weight_decay=0.0001, encod
             parameters.append({"params": other_group})
 
     return _OPTIMIZERS[name](parameters, lr=float(lr), weight_decay=float(weight_decay))
+
+
+def build_scheduler(optimizer, name="reduce_on_plateau", *, factor=0.5, patience=3):
+    """Build a validation-loss plateau scheduler, or return None if disabled."""
+    if name is None:
+        return None
+    if name != "reduce_on_plateau":
+        raise ValueError(f"Unsupported colorization scheduler {name!r}. Choose 'reduce_on_plateau' or None.")
+    if not _is_finite_number(factor) or not 0 < factor < 1:
+        raise ValueError("factor must be finite and strictly between 0 and 1")
+    if isinstance(patience, bool) or not isinstance(patience, Integral) or patience < 0:
+        raise ValueError("patience must be a non-negative integer")
+    return torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimizer, mode="min", factor=float(factor), patience=int(patience), threshold=0.0,
+    )
