@@ -121,6 +121,14 @@ def main() -> None:
     evaluation.add_argument("--num-workers", type=int, default=0)
     evaluation.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
 
+    baselines = sub.add_parser("caption-baselines",
+                               help="Score caption baselines without a model (human, constant, random and same-species "
+                                    "train captions) to read BLEU and ROUGE-L against")
+    baselines.add_argument("--data-dir", default="data/processed", help="Cleaned splits saved by the clean command")
+    baselines.add_argument("--splits", nargs="+", default=["validation", "test"], help="Splits to score")
+    baselines.add_argument("--seed", type=int, default=42, help="Seed of the random caption choices")
+    baselines.add_argument("--table-dir", default="outputs/tables/captioning", help="Where to save caption_baselines.csv")
+
     predict = sub.add_parser("predict", help="Classify one image using a trained checkpoint, without loading the dataset")
     predict.add_argument("--checkpoint", required=True)
     predict.add_argument("--image", required=True)
@@ -185,6 +193,10 @@ def main() -> None:
         run_evaluation(Path(args.data_dir), Path(args.runs_dir),
                        Path(args.checkpoint_dir) if args.checkpoint_dir else None,
                        Path(args.table_dir), Path(args.fig_dir), args.runs, args.test_run, args.num_workers, args.device)
+    elif args.command == "caption-baselines":
+        from datasets import load_from_disk
+        from src.evaluation.caption_baselines import run_caption_baselines
+        run_caption_baselines(load_from_disk(args.data_dir), Path(args.table_dir), args.splits, args.seed)
     elif args.command == "tensorboard-import":
         from src.training.tracking import import_saved_runs
         import_saved_runs(args.runs_dir, args.log_dir)
