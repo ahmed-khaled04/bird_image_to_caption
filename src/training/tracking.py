@@ -109,6 +109,53 @@ class TensorBoardRun:
             self.writer.close()
 
 
+
+class CaptionTensorBoardRun(TensorBoardRun):
+    """TensorBoard logging for a caption training run (fit_caption's `tracker`).
+
+    One folder per run under outputs/tensorboard/captioning/, named caption_<decoder>_<name>_<time>_<id>, so the
+    LSTM, GRU and Transformer runs sit side by side in one TensorBoard. Each epoch logs:
+        loss/train, cross_entropy/train, loss/validation (cross-entropy), perplexity/validation,
+        learning_rate, time/epoch_seconds, and score/<name> for every score (e.g. score/bleu4).
+    log_captions shows generated captions next to their references, so you can read how they improve.
+    The run config, status (completed / failed / interrupted) and best epoch are kept like the classifier runs.
+    """
+
+    TAGS = {"train_loss": "loss/train", "train_cross_entropy": "cross_entropy/train",
+            "val_loss": "loss/validation", "val_perplexity": "perplexity/validation",
+            "lr": "learning_rate", "seconds": "time/epoch_seconds"}
+
+    def __init__(self, run, log_root=None, *, source="caption_training"):
+        root = Path(log_root) if log_root is not None else LOGS_DIR / "captioning"
+        name = (f"caption_{_slug(run['decoder'])}_{_slug(run.get('name', 'run'))}_"
+                f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S%fZ}_{uuid4().hex}")
+        super().__init__(run, log_root=root, source=source, run_name=name)
+
+    def log_epoch(self, row):
+        epoch = int(row["epoch"])
+        for key, value in row.items():
+            if key != "epoch" and isinstance(value, (int, float)):
+                self.writer.add_scalar(self.TAGS.get(key, f"score/{key}"), value, epoch)
+        self.record["completed_epochs"] = epoch
+        self.writer.flush()
+
+    def log_captions(self, epoch, samples):
+        """samples: (generated caption, one reference caption) pairs, shown as a table under captions/samples."""
+        lines = ["| generated | reference |", "|---|---|"]
+        lines += [f"| {generated or '(empty)'} | {reference} |" for generated, reference in samples]
+        self.writer.add_text("captions/samples", "\n".join(lines), epoch)
+        self.writer.flush()
+
+    def complete(self, best_epoch, metric, best_value, checkpoint_path, *, seconds=None):
+        self.metrics = {f"hparams/best_{metric}": float(best_value), "hparams/best_epoch": int(best_epoch)}
+        self.writer.add_scalar(f"summary/best_{metric}", best_value, best_epoch)
+        self.writer.add_text("run/checkpoint", str(checkpoint_path))
+        self.writer.add_hparams(_hparams(self.run), self.metrics, run_name=".")
+        if seconds is not None:
+            self.writer.add_scalar("time/training_seconds", seconds, best_epoch)
+        self.record.update(status="completed", best_epoch=int(best_epoch), metric=metric,
+                           best_value=float(best_value), checkpoint_path=str(checkpoint_path))
+
 def log_test_metrics(log_dir, metrics, epoch):
     """Append actual held-out metrics to the same run after best-state restoration."""
     with _summary_writer()(log_dir=str(log_dir)) as writer:
