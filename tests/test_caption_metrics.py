@@ -1,8 +1,9 @@
-"""Caption metrics (BLEU-1..4, ROUGE-L) on small hand-worked examples."""
+"""Caption metrics (BLEU-1..4, ROUGE-L, CIDEr-D) on small hand-worked examples."""
 import math
 import unittest
 
-from src.evaluation.captioning import caption_scores, corpus_bleu, corpus_rouge_l, rouge_l
+from src.evaluation.captioning import (caption_scores, cider_per_image, corpus_bleu, corpus_cider, corpus_rouge_l,
+                                       rouge_l)
 
 
 class BleuTests(unittest.TestCase):
@@ -84,13 +85,52 @@ class RougeLTests(unittest.TestCase):
         self.assertAlmostEqual(corpus_rouge_l(["a b", "x y"], [["a b"], ["p q"]]), 0.5)
 
 
+class CiderTests(unittest.TestCase):
+    def test_perfect_match_scores_ten(self):
+        # two images with no shared words: every n-gram is specific to its image
+        scores = cider_per_image(["a b c d", "e f g h"], [["a b c d"], ["e f g h"]])
+        self.assertAlmostEqual(scores[0], 10.0)
+        self.assertAlmostEqual(corpus_cider(["a b c d", "e f g h"], [["a b c d"], ["e f g h"]]), 10.0)
+
+    def test_words_in_every_image_carry_no_weight(self):
+        # "this bird" is in the references of both images, so its IDF is log(2 / 2) = 0: no credit at all,
+        # although BLEU-1 counts it as a perfect match
+        hypotheses = ["this bird", "this bird"]
+        references = [["this bird is red"], ["this bird is blue"]]
+        self.assertEqual(corpus_cider(hypotheses, references), 0.0)
+        self.assertAlmostEqual(corpus_bleu(hypotheses, references)["bleu1"], 1.0 * math.exp(1 - 8 / 4))
+
+    def test_cosine_per_ngram_order_and_length_penalty(self):
+        # image 1: "a b" vs "a b c d"; every n-gram weighs log 2. Cosine 1/sqrt(2) for words, 1/sqrt(3) for
+        # pairs, 0 for 3- and 4-grams; length differs by 2 words: penalty exp(-4 / 72)
+        scores = cider_per_image(["a b", "e f g h"], [["a b c d"], ["e f g h"]])
+        expected = 10 * (1 / math.sqrt(2) + 1 / math.sqrt(3)) / 4 * math.exp(-4 / 72)
+        self.assertAlmostEqual(scores[0], expected)
+
+    def test_averaged_over_references(self):
+        # the second reference shares nothing, so the score halves
+        one = cider_per_image(["a b c d", "e f g h"], [["a b c d"], ["e f g h"]])[0]
+        two = cider_per_image(["a b c d", "e f g h"], [["a b c d", "x y z w"], ["e f g h"]])[0]
+        self.assertLess(two, one)
+        self.assertGreater(two, 0.0)
+
+    def test_repeating_a_word_does_not_help(self):
+        references = [["a b c d"], ["e f g h"]]
+        plain = cider_per_image(["a b c d", "e f g h"], references)[0]
+        repeated = cider_per_image(["a a a a b c d", "e f g h"], references)[0]
+        self.assertLess(repeated, plain)
+
+    def test_empty_caption_scores_zero(self):
+        self.assertEqual(cider_per_image(["", "e f"], [["a b"], ["e f"]])[0], 0.0)
+
+
 class CaptionScoresTests(unittest.TestCase):
     def test_returns_every_metric(self):
-        scores = caption_scores(["a red bird"], [["a red bird", "a small red bird"]])
-        self.assertEqual(sorted(scores), ["bleu1", "bleu2", "bleu3", "bleu4", "rouge_l"])
-        for value in scores.values():
+        scores = caption_scores(["a red bird", "a blue bird"], [["a red bird", "a small red bird"], ["a blue bird"]])
+        self.assertEqual(sorted(scores), ["bleu1", "bleu2", "bleu3", "bleu4", "cider", "rouge_l"])
+        for name, value in scores.items():
             self.assertGreaterEqual(value, 0.0)
-            self.assertLessEqual(value, 1.0)
+            self.assertLessEqual(value, 10.0 if name == "cider" else 1.0)
 
     def test_rejects_mismatched_or_empty_input(self):
         with self.assertRaises(ValueError):

@@ -1,4 +1,4 @@
-"""Caption metrics: BLEU-1..4 and ROUGE-L, each generated caption scored against all its reference captions.
+"""Caption metrics: BLEU-1..4, ROUGE-L and CIDEr-D, each generated caption scored against all its reference captions.
 
 Plain Python, no extra packages. Both metrics follow the definitions of the COCO caption evaluation code
 (pycocoevalcap), which most published captioning results use, so our numbers can be compared with theirs.
@@ -7,7 +7,7 @@ Inputs are strings. Captions are already cleaned (lowercase words separated by s
 src.data.caption_cleaning) and vocab.decode returns the same form, so tokenizing is a split on whitespace.
 After cleaning, an image has 7 to 10 references, not always 10: empty, too short and duplicate lines were dropped.
 
-Scores are in [0, 1]; higher is better.
+BLEU and ROUGE-L are in [0, 1], CIDEr-D in [0, 10]; higher is better.
 """
 from collections import Counter
 import math
@@ -125,11 +125,84 @@ def corpus_rouge_l(hypotheses: list, references: list) -> float:
     return sum(rouge_l(h, refs) for h, refs in zip(hypotheses, references)) / len(hypotheses)
 
 
-def caption_scores(hypotheses: list, references: list) -> dict:
-    """All caption metrics at once: {"bleu1", "bleu2", "bleu3", "bleu4", "rouge_l"}, each in [0, 1].
+CIDER_SIGMA = 6.0  # width of the length penalty, as in pycocoevalcap
 
-    hypotheses[i] is the generated caption of image i; references[i] is the list of its reference captions
-    (e.g. loaders["validation_references"].dataset.references). Higher is better for every key, so the dict
-    can be returned directly by the training loop's score_fn and used to pick the best epoch (e.g. "bleu4").
+
+def _tfidf(counts: Counter, document_frequency: Counter, log_images: float) -> tuple:
+    """n-gram counts of one caption -> per n: ({ngram: tf-idf weight}, vector norm)."""
+    vectors = [{} for _ in range(MAX_N)]
+    norms = [0.0] * MAX_N
+    for gram, count in counts.items():
+        weight = count * (log_images - math.log(max(1.0, document_frequency[gram])))
+        vectors[len(gram) - 1][gram] = weight
+        norms[len(gram) - 1] += weight ** 2
+    return vectors, [math.sqrt(norm) for norm in norms]
+
+
+def cider_per_image(hypotheses: list, references: list, sigma: float = CIDER_SIGMA) -> list:
+    """CIDEr-D of every image, as pycocoevalcap computes it (Vedantam et al. 2015). See corpus_cider."""
+    _check(hypotheses, references)
+
+    def all_ngrams(caption):
+        words = caption.split()
+        counts = Counter()
+        for n in range(1, MAX_N + 1):
+            counts.update(_ngrams(words, n))
+        return counts, len(words)
+
+    refs_counts = [[all_ngrams(ref) for ref in refs] for refs in references]
+    # document frequency: in how many images' references each n-gram appears (once per image)
+    document_frequency = Counter()
+    for refs in refs_counts:
+        document_frequency.update({gram for counts, _ in refs for gram in counts})
+    log_images = math.log(len(references))
+
+    scores = []
+    for hypothesis, refs in zip(hypotheses, refs_counts):
+        counts, hyp_length = all_ngrams(hypothesis)
+        hyp_vectors, hyp_norms = _tfidf(counts, document_frequency, log_images)
+        total = [0.0] * MAX_N
+        for ref_count, ref_length in refs:
+            ref_vectors, ref_norms = _tfidf(ref_count, document_frequency, log_images)
+            penalty = math.exp(-((hyp_length - ref_length) ** 2) / (2 * sigma ** 2))
+            for n in range(MAX_N):
+                if hyp_norms[n] == 0 or ref_norms[n] == 0:
+                    continue
+                # clipped: a repeated n-gram gains nothing beyond its weight in the reference
+                dot = sum(min(weight, ref_vectors[n].get(gram, 0.0)) * ref_vectors[n].get(gram, 0.0)
+                          for gram, weight in hyp_vectors[n].items())
+                total[n] += dot / (hyp_norms[n] * ref_norms[n]) * penalty
+        scores.append(10.0 * sum(total) / MAX_N / len(refs))
+    return scores
+
+
+def corpus_cider(hypotheses: list, references: list) -> float:
+    """Mean CIDEr-D over the images. 0 is nothing in common; 10 is a perfect match; good models score around 1.
+
+    CIDEr (Consensus-based Image Description Evaluation) asks: does the caption say what most references say
+    about this image, and not what every caption says about every image?
+    - Each caption becomes a vector of its 1- to 4-gram counts weighted by TF-IDF: an n-gram's weight drops
+      with the share of images whose references contain it. "this bird has" appears for most images, so it
+      weighs almost nothing; "red crown" is specific, so it weighs a lot. This is what makes CIDEr robust to
+      the CUB template captions that inflate BLEU (see src.evaluation.caption_baselines).
+    - Per n, cosine similarity between the caption's vector and each reference's vector, averaged over the
+      references and over n = 1..4, then multiplied by 10.
+    - CIDEr-D additions: clipping (repeating an n-gram does not help) and a length penalty
+      exp(-(length difference)^2 / (2 * 6^2)) per reference.
+    The IDF comes from the references of the images being scored, so score a whole split at once: one image
+    alone gets 0 (every n-gram appears in "all" of its images).
     """
-    return {**corpus_bleu(hypotheses, references), "rouge_l": corpus_rouge_l(hypotheses, references)}
+    scores = cider_per_image(hypotheses, references)
+    return sum(scores) / len(scores)
+
+
+def caption_scores(hypotheses: list, references: list) -> dict:
+    """All caption metrics at once: {"bleu1", "bleu2", "bleu3", "bleu4", "rouge_l", "cider"}.
+
+    BLEU and ROUGE-L are in [0, 1]; CIDEr is in [0, 10]. hypotheses[i] is the generated caption of image i;
+    references[i] is the list of its reference captions (e.g. loaders["validation_references"].dataset.references).
+    Higher is better for every key, so the dict can be returned directly by the training loop's score_fn and
+    used to pick the best epoch (e.g. "cider" or "bleu4").
+    """
+    return {**corpus_bleu(hypotheses, references), "rouge_l": corpus_rouge_l(hypotheses, references),
+            "cider": corpus_cider(hypotheses, references)}

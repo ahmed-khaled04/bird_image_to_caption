@@ -21,7 +21,7 @@ import pandas as pd
 from src.evaluation.captioning import caption_scores
 
 COLUMNS = ["split", "baseline", "references", "images", "mean_words", "bleu1", "bleu2", "bleu3", "bleu4",
-           "rouge_l", "hypothesis"]
+           "rouge_l", "cider", "hypothesis"]
 
 
 def _row(split_name, baseline, references_note, hypotheses, references, hypothesis_note):
