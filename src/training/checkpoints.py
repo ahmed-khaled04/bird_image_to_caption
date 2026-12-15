@@ -95,6 +95,13 @@ def save_checkpoint(model, run, epoch, validation_metric, class_labels, state_di
         "best_val_accuracy": float(validation_metric), "run_id": run_id,
         "created_at": created.isoformat(),
     }
+    return write_checkpoint(checkpoint, destination)
+
+
+def write_checkpoint(checkpoint, destination):
+    """Write `checkpoint` to `destination` only once serialization succeeded, never replacing an existing file."""
+    destination = Path(destination)
+    directory = destination.parent
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(dir=directory, prefix=".checkpoint-", suffix=".tmp", delete=False) as file:

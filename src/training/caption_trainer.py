@@ -1,4 +1,4 @@
-"""One epoch of caption training and the validation loss, for any decoder.
+"""Caption training for any decoder: one epoch, the validation loss, and the whole run (fit_caption).
 
 The loop only uses what every caption decoder has (src.models.factory.DECODERS):
     decoder(features, tokens) -> logits (B, T, V)     teacher forcing
@@ -14,9 +14,13 @@ Teacher forcing: the decoder reads the true caption shifted right and predicts i
 Position t of the logits is scored against targets[:, t]; <pad> targets are ignored.
 """
 import math
+import time
 
 import torch
 from torch.nn import functional as F
+
+OPTIMIZERS = {"adam": torch.optim.Adam, "adamw": torch.optim.AdamW}
+SCHEDULERS = ("none", "plateau", "cosine", "warmup")
 
 
 def caption_loss(decoder, features, tokens, pad_id: int, label_smoothing: float = 0.0):
@@ -96,3 +100,112 @@ def evaluate_loss(encoder, decoder, loader, device, pad_id: int) -> dict:
         raise ValueError("validation loader is empty")
     mean = total / words_seen
     return {"loss": mean, "perplexity": math.exp(mean)}
+
+
+def build_optimizer(decoder, training: dict) -> torch.optim.Optimizer:
+    """The config's `training` section -> optimizer over the decoder's trainable weights.
+
+    Keys: optimizer (adam | adamw, default adam), lr, weight_decay (default 0).
+    """
+    name = training.get("optimizer", "adam")
+    if name not in OPTIMIZERS:
+        raise ValueError(f"unknown optimizer '{name}', choose from {sorted(OPTIMIZERS)}")
+    trainable = [p for p in decoder.parameters() if p.requires_grad]
+    return OPTIMIZERS[name](trainable, lr=training["lr"], weight_decay=training.get("weight_decay", 0.0))
+
+
+def build_scheduler(optimizer, training: dict, steps_per_epoch: int):
+    """The config's `training.scheduler` -> (scheduler or None, whether it steps every batch).
+
+    none     constant learning rate.
+    plateau  halve the rate (lr_factor) when the validation loss has not improved for lr_patience epochs.
+    cosine   smooth decay from lr to almost 0 over all the epochs.
+    warmup   for the Transformer: rise linearly from ~0 to lr over warmup_steps batches (default: one epoch),
+             then decay as 1/sqrt(step). Large early steps on random attention weights can wreck training.
+    """
+    kind = training.get("scheduler", "none")
+    if kind == "none":
+        return None, False
+    if kind == "plateau":
+        return torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer, mode="min", factor=training.get("lr_factor", 0.5), patience=training.get("lr_patience", 1)), False
+    if kind == "cosine":
+        return torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=training["epochs"]), False
+    if kind == "warmup":
+        warmup = max(1, int(training.get("warmup_steps", steps_per_epoch)))
+        factor = lambda step: min((step + 1) / warmup, math.sqrt(warmup / (step + 1)))
+        return torch.optim.lr_scheduler.LambdaLR(optimizer, factor), True
+    raise ValueError(f"unknown scheduler '{kind}', choose from {SCHEDULERS}")
+
+
+def fit_caption(encoder, decoder, loaders, optimizer, device, epochs: int, pad_id: int, *, grad_clip: float = None,
+                label_smoothing: float = 0.0, scheduler=None, scheduler_per_step: bool = False, score_fn=None,
+                metric: str = "val_loss", early_stopping: int = None, tracker=None) -> dict:
+    """Train for `epochs`, check validation after each, and keep the best epoch's weights.
+
+    loaders: "train" and "validation" (caption batches, from build_caption_dataloaders).
+    score_fn: optional, called as score_fn(decoder) after each epoch; returns a dict of scores where higher is
+        better, e.g. {"bleu4": 0.21} from Mohamed's metrics on generated captions. They join the epoch's row.
+    metric: what picks the best epoch. "val_loss" (lower is better, the default), or a key of score_fn's dict
+        (higher is better), e.g. "bleu4".
+    early_stopping: stop after this many epochs without improvement (None: always run every epoch).
+    tracker: optional, gets tracker.log_epoch(row) after every epoch (see CaptionTensorBoardRun).
+
+    Stopping by hand (Ctrl+C, or interrupting the Colab cell) ends training after the epochs already done,
+    so a run cut short still returns its best weights. At the end the decoder holds the best epoch's weights.
+    Returns history (one row per epoch), best_epoch, best_value, metric, best_state, seconds, stopped_early.
+    """
+    if epochs < 1:
+        raise ValueError("epochs must be positive")
+    if metric != "val_loss" and score_fn is None:
+        raise ValueError(f"metric '{metric}' needs a score_fn that returns it")
+    lower_is_better = metric == "val_loss"
+    history, best_value, best_epoch, best_state = [], None, 0, None
+    stopped_early = False
+    started = time.perf_counter()
+    for epoch in range(1, epochs + 1):
+        try:
+            epoch_start = time.perf_counter()
+            train = train_one_epoch(encoder, decoder, loaders["train"], optimizer, device, pad_id,
+                                    grad_clip=grad_clip, label_smoothing=label_smoothing,
+                                    scheduler=scheduler if scheduler_per_step else None)
+            val = evaluate_loss(encoder, decoder, loaders["validation"], device, pad_id)
+            scores = score_fn(decoder) if score_fn is not None else {}
+        except KeyboardInterrupt:
+            print(f"interrupted during epoch {epoch}; keeping the best of the {epoch - 1} finished epochs")
+            stopped_early = True
+            break
+
+        row = {"epoch": epoch, "train_loss": train["loss"], "train_cross_entropy": train["cross_entropy"],
+               "val_loss": val["loss"], "val_perplexity": val["perplexity"], **scores,
+               "lr": optimizer.param_groups[0]["lr"], "seconds": time.perf_counter() - epoch_start}
+        history.append(row)
+        if scheduler is not None and not scheduler_per_step:
+            if isinstance(scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
+                scheduler.step(val["loss"])
+            else:
+                scheduler.step()
+
+        value = row[metric]
+        improved = best_value is None or (value < best_value if lower_is_better else value > best_value)
+        if improved:
+            best_value, best_epoch = value, epoch
+            best_state = {name: tensor.detach().cpu().clone() for name, tensor in decoder.state_dict().items()}
+        if tracker is not None:
+            tracker.log_epoch(row)
+        extra = "".join(f" {key} {value:.4f}" for key, value in scores.items())
+        print(f"epoch {epoch}/{epochs} | train loss {train['loss']:.4f} ce {train['cross_entropy']:.4f} | "
+              f"val loss {val['loss']:.4f} ppl {val['perplexity']:.2f}{extra} | lr {row['lr']:.2e} | "
+              f"{row['seconds']:.0f}s{' *' if improved else ''}")
+
+        if early_stopping is not None and epoch - best_epoch >= early_stopping:
+            print(f"no improvement in {metric} for {early_stopping} epochs: stopping after epoch {epoch}")
+            stopped_early = True
+            break
+
+    if best_state is None:
+        raise RuntimeError("training stopped before the first epoch finished; nothing to keep")
+    decoder.load_state_dict(best_state)
+    print(f"best epoch {best_epoch}: {metric} {best_value:.4f}")
+    return {"history": history, "best_epoch": best_epoch, "best_value": best_value, "metric": metric,
+            "best_state": best_state, "seconds": time.perf_counter() - started, "stopped_early": stopped_early}
