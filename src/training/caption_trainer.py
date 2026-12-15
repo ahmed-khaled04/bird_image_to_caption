@@ -191,12 +191,12 @@ def fit_caption(encoder, decoder, loaders, optimizer, device, epochs: int, pad_i
         if improved:
             best_value, best_epoch = value, epoch
             best_state = {name: tensor.detach().cpu().clone() for name, tensor in decoder.state_dict().items()}
-        if tracker is not None:
-            tracker.log_epoch(row)
         extra = "".join(f" {key} {value:.4f}" for key, value in scores.items())
         print(f"epoch {epoch}/{epochs} | train loss {train['loss']:.4f} ce {train['cross_entropy']:.4f} | "
               f"val loss {val['loss']:.4f} ppl {val['perplexity']:.2f}{extra} | lr {row['lr']:.2e} | "
               f"{row['seconds']:.0f}s{' *' if improved else ''}")
+        if tracker is not None:
+            tracker.log_epoch(row)
 
         if early_stopping is not None and epoch - best_epoch >= early_stopping:
             print(f"no improvement in {metric} for {early_stopping} epochs: stopping after epoch {epoch}")
