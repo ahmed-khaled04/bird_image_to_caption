@@ -1,12 +1,12 @@
-"""DataLoaders for the classification and captioning tasks."""
+"""DataLoaders for the classification, captioning, and colorization tasks."""
 from functools import partial
 
 import torch
 from torch.utils.data import DataLoader
 
 from src.data.dataset import (DEFAULT_MAX_WORDS, CaptionDataset, CaptionReferenceDataset, ClassificationDataset,
-                              caption_collate)
-from src.data.transforms import eval_transform, train_transform
+                              ColorizationDataset, caption_collate)
+from src.data.transforms import colorization_transform, eval_transform, train_transform
 
 
 def build_dataloaders(data, image_size: int = 224, batch_size: int = 32, num_workers: int = 4,
@@ -30,6 +30,33 @@ def build_dataloaders(data, image_size: int = 224, batch_size: int = 32, num_wor
             drop_last=False,
             num_workers=num_workers,
             persistent_workers=num_workers > 0,  # keep workers alive between epochs
+            pin_memory=torch.cuda.is_available(),
+            generator=torch.Generator().manual_seed(seed) if is_train else None,
+        )
+    return loaders
+
+
+def build_colorization_dataloaders(data, image_size: int = 224, batch_size: int = 32, num_workers: int = 4,
+                                  seed: int = 42, augment: bool = True) -> dict:
+    """Wrap the prepared splits as (grayscale, RGB) batches without changing membership.
+
+    Only train is shuffled or augmented. Validation and test retain their order
+    and all splits keep the last batch. The seed controls train shuffling and
+    worker RNGs. With zero workers, seed torch's global RNG for repeatable augmentation.
+    """
+    training_transform = colorization_transform(image_size, augment=augment)
+    evaluation_transform = colorization_transform(image_size)
+    loaders = {}
+    for name, split in data.items():
+        is_train = name == "train"
+        transform = training_transform if is_train else evaluation_transform
+        loaders[name] = DataLoader(
+            ColorizationDataset(split, transform),
+            batch_size=batch_size,
+            shuffle=is_train,
+            drop_last=False,
+            num_workers=num_workers,
+            persistent_workers=num_workers > 0,
             pin_memory=torch.cuda.is_available(),
             generator=torch.Generator().manual_seed(seed) if is_train else None,
         )
