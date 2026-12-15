@@ -2,6 +2,8 @@
 
 import math
 
+import torch
+
 
 def _reconstruction_loss(model, grayscale, rgb_target, loss_fn, split, batch_number):
     prediction = model(grayscale)
@@ -20,6 +22,31 @@ def _reconstruction_loss(model, grayscale, rgb_target, loss_fn, split, batch_num
     return loss, value
 
 
+def _run_epoch(model, loader, loss_fn, device, split, optimizer=None):
+    total_loss = 0.0
+    seen = 0
+
+    for batch_number, (grayscale, rgb_target) in enumerate(loader, start=1):
+        grayscale = grayscale.to(device)
+        rgb_target = rgb_target.to(device)
+
+        if optimizer is not None:
+            optimizer.zero_grad()
+        loss, value = _reconstruction_loss(model, grayscale, rgb_target, loss_fn, split, batch_number)
+        if optimizer is not None:
+            loss.backward()
+            optimizer.step()
+
+        batch_size = len(rgb_target)
+        total_loss += value * batch_size
+        seen += batch_size
+
+    if seen == 0:
+        raise ValueError(f"{split} loader is empty")
+
+    return total_loss / seen
+
+
 def train_one_epoch(model, loader, loss_fn, optimizer, device):
     """Update the model and return the sample-weighted mean reconstruction loss.
 
@@ -28,23 +55,11 @@ def train_one_epoch(model, loader, loss_fn, optimizer, device):
     evaluation behavior through the encoder's train() override.
     """
     model.train()
-    total_loss = 0.0
-    seen = 0
+    return _run_epoch(model, loader, loss_fn, device, "Training", optimizer)
 
-    for batch_number, (grayscale, rgb_target) in enumerate(loader, start=1):
-        grayscale = grayscale.to(device)
-        rgb_target = rgb_target.to(device)
 
-        optimizer.zero_grad()
-        loss, value = _reconstruction_loss(model, grayscale, rgb_target, loss_fn, "Training", batch_number)
-        loss.backward()
-        optimizer.step()
-
-        batch_size = len(rgb_target)
-        total_loss += value * batch_size
-        seen += batch_size
-
-    if seen == 0:
-        raise ValueError("Training loader is empty")
-
-    return total_loss / seen
+@torch.no_grad()
+def validate_one_epoch(model, loader, loss_fn, device):
+    """Return the sample-weighted mean reconstruction loss in evaluation mode."""
+    model.eval()
+    return _run_epoch(model, loader, loss_fn, device, "Validation")
