@@ -1,169 +1,81 @@
-# COL-07 production colorization training
+# Production colorization run and verification
 
-## Readiness
+COL-07 trained the production model. COL-09 rechecked its evidence on the current
+implementation. See the [training guide](colorization_training_cli.md) for
+setup, commands, architecture, and recovery.
 
-The run started from main at `681f3217f64d69356b1e638c935da725a7cc1903`. PR #18
-integrated the production U-Net and configuration, following PRs #10–#16 for
-the dataset, encoder, preprocessing, training loop, optimizer and scheduler,
-checkpoints, and CLI. PR #18 reported 253 passing tests, two skips, and an
-eight-image-per-split production smoke run that resumed from epoch 1 to epoch 2.
+## Run record
 
-The processed CUB dataset was already available locally. Only the train and
-validation directories were opened. Counts and Hugging Face dataset fingerprints
-from the full split loader.
+| Item | Recorded value |
+| --- | --- |
+| Training revision | [`681f3217f64d69356b1e638c935da725a7cc1903`](https://github.com/ahmed-khaled04/bird_image_to_caption/commit/681f3217f64d69356b1e638c935da725a7cc1903), clean checkout |
+| Run ID | `colorization_20261216T134139Z_84424354e14047ac8ff6ddae24a76b91` |
+| Train split | 5,088 images, Hugging Face fingerprint `d8abcbff3b0f2575` |
+| Validation split | 898 images, fingerprint `05b302b03bd18fbd` |
+| Hardware and software | Apple M5 Pro, 16-core GPU, 24 GiB unified memory, PyTorch 2.15.0 with MPS |
+| Data and RNG | 224 × 224, batch size 32, zero DataLoader workers, seed 42, full splits |
+| Augmentation | Training-only random rotation, resized crop, and horizontal flip |
+| Optimization | Frozen encoder, mean RGB L1, AdamW at 0.001 with weight decay 0.0001, ReduceLROnPlateau in min mode with factor 0.5, patience 3, threshold 0 |
+| Completed epochs | 30 of 30 |
+| Selected epoch and validation L1 | **30**, **0.046546394** (stored value `0.0465463936859887`) |
+| Time | 973.45 seconds total (16 min 13.5 s rounded), 31.5–33.0 seconds per epoch |
+| Peak sampled MPS driver memory | 3.30 GiB at one-second sampling intervals |
 
-| Split | Images | Fingerprint |
-| --- | ---: | --- |
-| Train | 5,088 | `d8abcbff3b0f2575` |
-| Validation | 898 | `05b302b03bd18fbd` |
+The Phase 1 source is `efficientnet_b0_tuned_20`, a 200-class EfficientNet-B0
+classifier saved at its epoch 18. The preceding MPS smoke run used 64 real
+images per split at batch size 32. It resumed from epoch 1 to epoch 2,
+preserved the encoder, and wrote both epochs to the resumed TensorBoard log.
+COL-07 also recorded 91 passing colorization tests. [COL-07 PR](https://github.com/ahmed-khaled04/bird_image_to_caption/pull/19)
 
-The selected Phase 1 checkpoint is `efficientnet_b0_tuned_20`, saved at
-classifier epoch 18. The CLI strictly restored the 200-class EfficientNet-B0
-classifier before extracting its backbone. The local SHA-256 matched the
-[original Google Drive file](https://drive.google.com/file/d/1yKKufpnz7FRn0g3lkTdcpsADXuF8t5GA/view)
-metadata: `2a444422f659f0a608b810f1491555972ce33f224996b3e567353402813b6ed0`.
-
-The production model uses 4,007,548 frozen encoder parameters to extract five
-feature maps from each grayscale image. The U-Net decoder upsamples those maps,
-combines them with skip connections, and predicts RGB. Its 4,451,059 parameters
-are trainable. The frozen encoder stays in evaluation mode so its BatchNorm
-statistics are preserved during training.
-
-## Local MPS smoke test
-
-The Apple M5 Pro MacBook Pro has a 16-core GPU and 24 GiB of unified memory.
-PyTorch 2.15.0 detected both MPS and CPU. CUDA was unavailable. MPS reported a
-17.76 GiB recommended working set, and the volume had 547 GiB free at preflight.
-A production smoke run at batch size 32 used 64 real images per split and
-published epoch 1 in about four seconds. Resuming through the training CLI
-produced epoch 2. The optimizer updated decoder weights and preserved every
-encoder parameter and buffer exactly. The training loop accepted matching
-RGB shapes at 224 × 224 and finite L1 losses. The resumed TensorBoard events
-contained both epochs.
-
-| Smoke epoch | Train L1 | Validation L1 |
-| --- | ---: | ---: |
-| 1 | 0.216291 | 0.202593 |
-| 2 | 0.179327 | 0.197449 |
-
-Smoke artifacts are under the ignored `outputs/tensorboard/col-07-mps-smoke-*`
-root. The full production run has its own checkpoint and TensorBoard roots.
-
-## Reproduce the full run
-
-From the repository root, use the existing processed CUB data and verified
-Phase 1 checkpoint in their default locations. All settings come from
-`configs/colorization.yaml` except the explicit device, worker count, and
-output directories. The local MPS run uses zero workers to keep image loading
-in the main process. On a host with CUDA, set `device=cuda` and `workers=2`.
-Use the same batch size of 32 if it fits on that host.
-
-```bash
-device=mps
-workers=0
-run_root="$PWD/outputs/tensorboard/col-07-production-$(date -u +%Y%m%dT%H%M%SZ)"
-mkdir -p "$run_root"
-git rev-parse HEAD > "$run_root/git_commit.txt"
-set -o pipefail
-python -u -m src.cli colorization-train --config configs/colorization.yaml \
-  --device "$device" --batch-size 32 --num-workers "$workers" \
-  --checkpoint-dir "$run_root/checkpoints" --log-dir "$run_root/events" \
-  2>&1 | tee "$run_root/train.log"
-```
-
-The baseline runs 30 epochs over all 5,088 training and 898 validation images.
-It uses 224 × 224 images, training flips, seed 42, a frozen encoder, L1
-reconstruction loss, and AdamW with learning rate 0.001 and weight decay
-0.0001. ReduceLROnPlateau watches validation loss with factor 0.5 and patience
-3. The lowest validation L1 selects `best.pth`. A tie retains the earlier
-epoch.
-
-Resume from the most recent published `latest.pth`. The CLI restores the
-original settings and writes a new directory with the combined history under
-the existing roots.
-
-```bash
-python -u -m src.cli colorization-train --resume /absolute/path/to/latest.pth --epochs 30
-tensorboard --logdir "$run_root/events" --host 127.0.0.1 --port 6006
-```
-
-## Verified production results
-
-Run `colorization_20261216T134139Z_84424354e14047ac8ff6ddae24a76b91` completed all 30 epochs on the
-Apple M5 Pro GPU through MPS using PyTorch 2.15.0. The full run took
-16 minutes 13.5 seconds including initialization and checkpoint writes.
-Epochs took 31.5–33.0 seconds.
-MPS driver memory peaked at 3.30 GiB
-in one-second samples. The full run finished without interruption.
-
-The training checkout was clean at `681f3217f64d69356b1e638c935da725a7cc1903`.
-Both full-run checkpoints strictly restored the production model. The best
-weights matched the selected snapshot stored in the recovery checkpoint.
-In both checkpoints every frozen encoder parameter and buffer matched the
-Phase 1 source exactly. The 91 colorization unit tests passed.
-
-The best checkpoint is from **epoch 30**, with validation
-L1 **0.046546394**. That value is the minimum across all
-30 validation epochs. The training CLI used only the train and validation
-splits. Held-out test evaluation is Member 2's task.
+## Artifacts
 
 | Artifact | SHA-256 |
 | --- | --- |
-| `best.pth` | `6d31ce11b8956078eb74e02a4e41d880ec8d7c3fabaa3c6b524bafecb5ce34c0` |
-| `latest.pth` | `eb43e4545a4f99cf3f8f2ee8dee18df0b5ff730a0d2ec6f34fe200ae2e080038` |
-| `summary.json` | `3c3ecd1fa03219fdf7d530d5e3f5656430497028d0209c885f6a815942febbe8` |
+| [Production `best.pth`](https://drive.google.com/file/d/1YksCsrAe7zQ8IBVPSBV9C22CKQIJ-atp/view?usp=drivesdk) | `6d31ce11b8956078eb74e02a4e41d880ec8d7c3fabaa3c6b524bafecb5ce34c0` |
+| Production `latest.pth` (local recovery file) | `eb43e4545a4f99cf3f8f2ee8dee18df0b5ff730a0d2ec6f34fe200ae2e080038` |
+| `summary.json` (local and in evidence ZIP) | `3c3ecd1fa03219fdf7d530d5e3f5656430497028d0209c885f6a815942febbe8` |
+| [Phase 1 classifier checkpoint](https://drive.google.com/file/d/1yKKufpnz7FRn0g3lkTdcpsADXuF8t5GA/view) | `2a444422f659f0a608b810f1491555972ce33f224996b3e567353402813b6ed0` |
+| [Experiment evidence ZIP](https://drive.google.com/file/d/1ifT3Ndn-v91G1X1cfRddOx2NLWIZwA7d/view?usp=drivesdk) | `3644589b9e9a04803868f2b17b2d9f8ae073407fa92a47a4101bd58cba7f5419` |
 
-### Member 2 handoff
+The [shared Drive folder](https://drive.google.com/drive/folders/1GqKwLSrK_stsEisUMp9p3SuTVwfu-x5t)
+contains the selected checkpoint and the ZIP. The ZIP contains the
+full-precision `history.csv`, `training_curves.png`, TensorBoard events, resolved
+settings and history in `summary.json`, `provenance.json`, console and memory
+logs, the recorded command, and the original `verify_and_export.py` verifier.
+Its saved paths describe the training machine. On that checkout, call
+the verifier's `verify_checkpoints(summary)` and `verify_events(summary)`
+directly to recheck the artifacts. On another machine, use the checkpoints and
+events at their local paths while preserving the original metadata for the
+equality check.
 
-The [shared Drive folder](https://drive.google.com/drive/folders/1GqKwLSrK_stsEisUMp9p3SuTVwfu-x5t) contains the verified
-[`best.pth`](https://drive.google.com/file/d/1YksCsrAe7zQ8IBVPSBV9C22CKQIJ-atp/view?usp=drivesdk) and
-[experiment evidence ZIP](https://drive.google.com/file/d/1ifT3Ndn-v91G1X1cfRddOx2NLWIZwA7d/view?usp=drivesdk). The ZIP includes
-`summary.json`, the resolved settings, provenance, the full loss and learning
-rate history in CSV, PNG curves, TensorBoard events, and memory and console logs.
-The ZIP and checkpoint were verified against Google Drive's SHA-256 metadata.
+## COL-09 audit
 
-Member 2 can load `best.pth` using `load_colorization_checkpoint` from
-`src.training.colorization_checkpoints`. Build the production model around
-the verified Phase 1 encoder, then load the returned `model_state` with
-`strict=True` and switch to evaluation mode. `latest.pth` is the local
-recovery checkpoint.
+| Area | Verification |
+| --- | --- |
+| Dataset and split isolation | The saved counts and fingerprints matched the two prepared splits. All 5,986 images decoded successfully. Within each split and across the two splits, IDs, filenames, encoded-image SHA-256 and decoded RGB pixel hashes were unique. The training CLI opens only train and validation. Existing CLI tests cover a deliberately unreadable test split. |
+| Pairing and grayscale | Reviewed shared geometry, PIL luminance conversion, three-channel expansion and Phase 1 normalization. Regression coverage checks pairing, dtype, range, shapes and frozen and trainable encoder integration. |
+| Checkpoint provenance and freeze | Local SHA-256 values for the selected checkpoint, Phase 1 checkpoint and evidence ZIP matched Google Drive metadata for the recorded file IDs. The local latest and summary matched the original provenance, and the archived summary was byte-identical. Every encoder parameter and buffer in best and latest matched the strictly restored Phase 1 source exactly. |
+| Training, loss, optimizer and scheduling | Reviewed sample-weighted means, train-only gradient updates, validation in evaluation mode, decoder-only AdamW parameter groups and the validation-driven scheduler. The decoder head differed from its initialization. |
+| Selection, loading and recovery | Reran the COL-07 verifier against the saved run. All 30 epoch records matched between summary and latest. Epoch 30 was the minimum validation loss. Its best weights exactly matched the selected snapshot in latest. Both checkpoints loaded strictly and the current prediction loader produced finite `(1, 3, 224, 224)` RGB in `[0, 1]` from a synthetic grayscale batch on CPU. Recovery coverage uses the original MPS smoke evidence and the final regression suite. |
+| Tracking, CLI and reproducibility | Reran the TensorBoard comparison for train/validation loss, epoch time and the used/next learning rates across all 30 epochs. Reviewed summary metadata, YAML and flag precedence, fresh and resumed settings, and the unified CLI routes. Corrected the documented augmentation and training defaults. |
 
-### Epoch history
+The repository regression command ran 275 tests with 273 passes, including all
+91 colorization tests, and two expected attention-decoder skips.
 
-Losses are mean absolute RGB reconstruction errors on the 0–1 channel scale.
-The next learning rate is the value after the validation scheduler step.
-The TensorBoard loss, learning-rate, and duration values were checked against
-the saved run summary for every epoch.
+```bash
+python -m unittest discover -s tests -v
+```
 
-| Epoch | Train L1 | Validation L1 | LR used | Next LR | Seconds |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 0.083029 | 0.059315 | 0.001000 | 0.001000 | 33.03 |
-| 2 | 0.059859 | 0.055386 | 0.001000 | 0.001000 | 32.05 |
-| 3 | 0.056857 | 0.052541 | 0.001000 | 0.001000 | 32.23 |
-| 4 | 0.056204 | 0.053089 | 0.001000 | 0.001000 | 32.20 |
-| 5 | 0.054847 | 0.051161 | 0.001000 | 0.001000 | 32.23 |
-| 6 | 0.053907 | 0.050153 | 0.001000 | 0.001000 | 32.27 |
-| 7 | 0.052683 | 0.050261 | 0.001000 | 0.001000 | 32.37 |
-| 8 | 0.052019 | 0.049626 | 0.001000 | 0.001000 | 32.43 |
-| 9 | 0.051507 | 0.048850 | 0.001000 | 0.001000 | 32.82 |
-| 10 | 0.050942 | 0.049500 | 0.001000 | 0.001000 | 32.66 |
-| 11 | 0.050085 | 0.048275 | 0.001000 | 0.001000 | 32.21 |
-| 12 | 0.048983 | 0.048703 | 0.001000 | 0.001000 | 32.08 |
-| 13 | 0.048115 | 0.048267 | 0.001000 | 0.001000 | 32.09 |
-| 14 | 0.047523 | 0.047955 | 0.001000 | 0.001000 | 32.09 |
-| 15 | 0.047130 | 0.047779 | 0.001000 | 0.001000 | 32.14 |
-| 16 | 0.046839 | 0.048140 | 0.001000 | 0.001000 | 32.06 |
-| 17 | 0.046823 | 0.047608 | 0.001000 | 0.001000 | 32.07 |
-| 18 | 0.045992 | 0.047616 | 0.001000 | 0.001000 | 32.10 |
-| 19 | 0.045691 | 0.047937 | 0.001000 | 0.001000 | 32.22 |
-| 20 | 0.045403 | 0.047757 | 0.001000 | 0.001000 | 32.26 |
-| 21 | 0.044820 | 0.048044 | 0.001000 | 0.000500 | 32.18 |
-| 22 | 0.043276 | 0.046625 | 0.000500 | 0.000500 | 32.22 |
-| 23 | 0.042998 | 0.046832 | 0.000500 | 0.000500 | 32.12 |
-| 24 | 0.042730 | 0.046922 | 0.000500 | 0.000500 | 32.09 |
-| 25 | 0.042319 | 0.047300 | 0.000500 | 0.000500 | 32.06 |
-| 26 | 0.042340 | 0.046667 | 0.000500 | 0.000250 | 32.07 |
-| 27 | 0.041417 | 0.046619 | 0.000250 | 0.000250 | 32.08 |
-| 28 | 0.041240 | 0.046784 | 0.000250 | 0.000250 | 31.86 |
-| 29 | 0.041067 | 0.046592 | 0.000250 | 0.000250 | 31.47 |
-| 30 | 0.040885 | 0.046546 | 0.000250 | 0.000250 | 31.47 |
+The test split was kept out of this verification, and the full 30-epoch run
+was reused.
+
+## Reading the curves
+
+The largest drop was early. Train L1 went from 0.083029 to 0.040885 and
+validation L1 went from 0.059315 to 0.046546. Validation fluctuated as gains
+got smaller. The scheduler reduced the learning rate after epochs 21 and 26,
+so epochs 22 and 27 used 0.0005 and 0.00025 respectively. The final train and
+validation gap is a reason to look at held-out performance and visual examples
+during Member 2's evaluation. The training curve averages augmented images
+while the decoder is changing, and validation uses deterministic crops and
+end-of-epoch weights.

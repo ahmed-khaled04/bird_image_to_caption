@@ -3,8 +3,8 @@
 Milestone 1 uses CUB-200-2011 to study the data, train a scratch CNN, compare pretrained
 encoders, evaluate classification, and explain predictions with Grad-CAM. The final code
 runs through `python -m src.cli`; notebooks contain experiments. Colorization and caption
-models are Milestone 2 work. See the [colorization training CLI guide](docs/colorization_training_cli.md)
-for the command, experiment outputs, and the production model and config.
+models are Milestone 2 work. See [colorization training and handoff](#colorization-training-and-handoff)
+for the selected checkpoint and execution instructions.
 [Train and predict for every task](#train-and-predict-for-every-task) gives one `train` and one `predict`
 command for all three tasks; [Caption metrics and baselines](#caption-metrics-and-baselines) explains how
 captions are scored.
@@ -66,6 +66,28 @@ Apple Silicon environment. On a matching platform, use
 Other platforms should use the general requirements and their appropriate PyTorch build.
 Training automatically chooses CUDA, then Apple MPS, then CPU. Prediction defaults to CPU;
 evaluation defaults to automatic selection. Use `--device cpu` for portable evaluation.
+
+## Colorization training and handoff
+
+Member 1 completed the production run on Apple MPS. Epoch 30 of 30 had the
+lowest validation L1, **0.046546394**. Member 2 owns held-out test evaluation
+using the selected checkpoint. The production training settings, checkpoint
+SHA-256, Google Drive artifacts, and final verification are recorded here.
+[Production run and artifacts](docs/colorization_col07.md)
+
+From the repository root, prepare the data and install the Phase 1 checkpoint
+as described in the [training and reproducibility guide](docs/colorization_training_cli.md).
+The following command uses the production configuration on Apple MPS.
+
+```bash
+python -m src.cli train --task colorization --config configs/colorization.yaml --device mps --num-workers 0
+tensorboard --logdir outputs/tensorboard/colorization --host 127.0.0.1 --port 6006
+```
+
+For one-image prediction, download the selected `best.pth` and use the
+prediction command below. See the [discussion guide](docs/colorization_discussion.md)
+and [Member 1 contribution record](docs/colorization_member1_contributions.md)
+for the task walkthrough and PR history.
 
 ## Train and predict for every task
 
