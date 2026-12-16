@@ -4,7 +4,7 @@ Milestone 1 uses CUB-200-2011 to study the data, train a scratch CNN, compare pr
 encoders, evaluate classification, and explain predictions with Grad-CAM. The final code
 runs through `python -m src.cli`; notebooks contain experiments. Colorization and caption
 models are Milestone 2 work. See the [colorization training CLI guide](docs/colorization_training_cli.md)
-for the command, experiment outputs, and pending production-model integration.
+for the command, experiment outputs, and the production model and config.
 
 ## Milestone 1 results
 

@@ -1,0 +1,40 @@
+# Image colorization (Milestone 2): python -m src.cli colorization-train
+# A U-Net colorizer: a frozen EfficientNet-B0 encoder (the Phase 1 classifier) reads the grayscale image,
+# and a decoder trained from scratch rebuilds the RGB image. The training CLI reads this file by default.
+# The settings are one flat mapping. Unknown keys are rejected, and flags such as --epochs override the file.
+
+# Data and encoder. Left unset, the built-in locations are used, and they do not depend on where you run
+# the command: the cleaned dataset in data/processed and the selected Phase 1 checkpoint under models/.
+# A relative path written here resolves from the directory you run the command in.
+# data_dir: data/processed
+# phase_one_checkpoint: models/<selected Phase 1 EfficientNet-B0 checkpoint>.pth
+
+# Outputs. Left unset, each run gets its own folder under these roots (they must be different directories).
+# checkpoint_dir: models/colorization             # best.pth, latest.pth and summary.json
+# log_dir: outputs/tensorboard/colorization       # tensorboard --logdir outputs/tensorboard/colorization
+
+device: auto            # auto prefers CUDA, then MPS (Apple silicon), then CPU
+seed: 42                # seeds Python, NumPy and PyTorch, so runs differ only in their settings
+num_workers: 2          # Colab and Kaggle give 2 CPU cores. On macOS, use 0 if workers hang or crash
+# limit: 8              # smoke test: use only the first N train and validation images (omit for all of them)
+
+epochs: 30              # a decoder trained from scratch needs more epochs than a classifier head
+batch_size: 32
+image_size: 224         # the size the Phase 1 encoder was trained on
+augment: true           # random flips on the training split
+
+loss: l1                # l1 | mse. L1 gives sharper colors, MSE blurs them toward the average color
+optimizer: adamw        # adamw | adam
+lr: 1.0e-3              # the decoder starts from random weights, so it can take big steps
+weight_decay: 1.0e-4
+scheduler: reduce_on_plateau   # halves the learning rate when validation loss stops improving (or null)
+factor: 0.5
+patience: 3             # epochs without improvement before the learning rate is cut
+
+# Frozen: only the decoder learns, and the encoder keeps what ImageNet and Phase 1 taught it.
+freeze: true
+
+# Fine-tuning variant: copy this file, then replace the line above with the two lines below. The encoder
+# moves too, with steps 10x smaller than the decoder's, or the first updates wipe out the pretrained features.
+# freeze: false
+# encoder_lr: 1.0e-4

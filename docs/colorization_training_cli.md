@@ -1,17 +1,15 @@
 # Colorization training CLI
 
-**Production integration is pending.** COL-08 provides the command, training
-orchestration, and recovery. Production training requires Member 2's decoder,
-complete model, and final `configs/colorization.yaml`. The current YAML is an
-empty placeholder. The command reports the missing model before opening the
-training data or creating run outputs. Tests supply a fixture model directly to
-the orchestrator's model factory boundary.
+The command, training orchestration, and recovery (COL-08) drive the production
+model from `src/models/colorization_model.py`, with the settings in
+`configs/colorization.yaml`: a frozen EfficientNet-B0 encoder, a decoder trained
+from scratch, 30 epochs, L1 loss, and AdamW. Tests supply a fixture model
+directly to the orchestrator's model factory boundary.
 
 ## Start training
 
 From the repository root, use `python -m src.cli colorization-train --help` to
-list the arguments. The following training commands become usable after the
-production model is wired in. Prepare the dataset with `python -m src.cli clean`
+list the arguments. Prepare the dataset with `python -m src.cli clean`
 with validation enabled. Put the selected Phase 1 checkpoint in `models/` as
 described in the [encoder guide](colorization_encoder.md), or pass its location.
 
@@ -92,16 +90,16 @@ output roots. Previous checkpoints and logs remain available. Recovery starts
 at completed epoch boundaries. As documented in the encoder guide, exact
 reproduction also depends on backend, worker RNG, and deterministic operations.
 
-## Member 2 integration
+## Production model and config
 
-Provide the adapter
 `src.models.colorization_model.build_colorization_model(encoder, *, image_size)`
-for the complete model, or update `production_model_factory()` to call the
-actual interface when it lands. Use the supplied COL-02 encoder instance and
-expose it as `model.encoder` for optimizer grouping and freeze metadata.
-The complete model's `forward(grayscale)` must apply
-`prepare_colorization_input` once, extract the encoder features, and use its
-decoder to produce floating-point RGB in `[0, 1]` at the requested image size.
-Finalize Member 2's YAML, reconcile its settings with the CLI, and verify a
-limited-data run and continuation with the actual model before marking
-production integration complete.
+builds the complete model around the supplied COL-02 encoder, which it exposes
+as `model.encoder` for optimizer grouping and freeze metadata. Its
+`forward(grayscale)` applies `prepare_colorization_input` once, extracts the
+encoder features, and uses the decoder to produce floating-point RGB in `[0, 1]`
+at the requested image size. `production_model_factory()` calls this adapter.
+
+`configs/colorization.yaml` holds the production settings with comments. It
+leaves the data, checkpoint, and log paths at their built-in values and includes
+commented `freeze: false` and `encoder_lr` lines for fine-tuning. Set
+`num_workers: 0` on macOS if DataLoader workers hang.
