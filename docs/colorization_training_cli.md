@@ -26,6 +26,8 @@ python -m src.cli colorization-train --device cpu --epochs 1 --limit 8 \
 before training starts. It runs real optimizer updates and computes real
 validation loss on the smaller split. Use it to check that the pipeline runs.
 
+See the [COL-07 runbook](colorization_col07.md) for the full-dataset training command, verified Phase 1 checkpoint, and MPS smoke evidence.
+
 ## Settings
 
 Explicit CLI flags override the YAML. A fresh run uses the built-in values
