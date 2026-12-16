@@ -14,22 +14,22 @@
 # log_dir: outputs/tensorboard/colorization       # tensorboard --logdir outputs/tensorboard/colorization
 
 device: auto            # auto prefers CUDA, then MPS (Apple silicon), then CPU
-seed: 42                # seeds Python, NumPy and PyTorch, so runs differ only in their settings
+seed: 42                # seeds Python, NumPy and PyTorch
 num_workers: 2          # Colab and Kaggle give 2 CPU cores. On macOS, use 0 if workers hang or crash
 # limit: 8              # smoke test: use only the first N train and validation images (omit for all of them)
 
 epochs: 30              # a decoder trained from scratch needs more epochs than a classifier head
 batch_size: 32
 image_size: 224         # the size the Phase 1 encoder was trained on
-augment: true           # random flips on the training split
+augment: true           # random rotation, resized crop and horizontal flip on train
 
-loss: l1                # l1 | mse. L1 gives sharper colors, MSE blurs them toward the average color
+loss: l1                # l1 | mse. absolute error | squared error
 optimizer: adamw        # adamw | adam
 lr: 1.0e-3              # the decoder starts from random weights, so it can take big steps
 weight_decay: 1.0e-4
 scheduler: reduce_on_plateau   # halves the learning rate when validation loss stops improving (or null)
 factor: 0.5
-patience: 3             # epochs without improvement before the learning rate is cut
+patience: 3             # consecutive non-improving epochs tolerated before a cut
 
 # Frozen: only the decoder learns, and the encoder keeps what ImageNet and Phase 1 taught it.
 freeze: true
