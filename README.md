@@ -5,6 +5,9 @@ encoders, evaluate classification, and explain predictions with Grad-CAM. The fi
 runs through `python -m src.cli`; notebooks contain experiments. Colorization and caption
 models are Milestone 2 work. See the [colorization training CLI guide](docs/colorization_training_cli.md)
 for the command, experiment outputs, and the production model and config.
+[Train and predict for every task](#train-and-predict-for-every-task) gives one `train` and one `predict`
+command for all three tasks; [Caption metrics and baselines](#caption-metrics-and-baselines) explains how
+captions are scored.
 
 ## Milestone 1 results
 
@@ -63,6 +66,52 @@ Apple Silicon environment. On a matching platform, use
 Other platforms should use the general requirements and their appropriate PyTorch build.
 Training automatically chooses CUDA, then Apple MPS, then CPU. Prediction defaults to CPU;
 evaluation defaults to automatic selection. Use `--device cpu` for portable evaluation.
+
+## Train and predict for every task
+
+One `train` and one `predict` command cover the three tasks; `--task` picks the task. Both need the
+cleaned data from [Prepare data and inspect it](#prepare-data-and-inspect-it) and the Milestone 1
+encoder weights under `models/` (see [Recover trained weights](#recover-trained-weights)).
+
+```bash
+python -m src.cli train --task classification --config configs/transfer.yaml
+python -m src.cli train --task colorization --config configs/colorization.yaml
+python -m src.cli train --task caption --config configs/lstm.yaml
+```
+
+Every option after `--task` goes to that task's own training command, which stays available on its own:
+
+| Task | Same as | Config | Options |
+|---|---|---|---|
+| `classification` | `python -m src.cli transfer` | `configs/transfer.yaml` (default) | [Train classifiers](#train-classifiers) |
+| `colorization` | `python -m src.cli colorization-train` | `configs/colorization.yaml` (default) | [colorization guide](docs/colorization_training_cli.md) |
+| `caption` | `python -m src.captioning` | required: `configs/lstm.yaml`, `gru.yaml`, `lstm_attention.yaml` or `gru_attention.yaml` | `train --task caption --help` |
+
+`python -m src.cli train --task <task> --help` lists a task's options. For example, a one-epoch caption
+check on 32 images is `python -m src.cli train --task caption --config configs/gru.yaml --limit 32 --epochs 1`.
+`configs/cls.yaml` and `configs/caption.yaml` are empty placeholders; use the configs above.
+
+Run one trained model on one image, without loading the dataset (`FINAL_CHECKPOINT` is assigned in
+[Recover trained weights](#recover-trained-weights)):
+
+```bash
+python -m src.cli predict --task classification --checkpoint "$FINAL_CHECKPOINT" --image bird.jpg
+python -m src.cli predict --task caption --checkpoint models/caption_<run>_best.pth --image bird.jpg
+python -m src.cli predict --task colorization --checkpoint models/colorization/<run_id>/best.pth --image bird.jpg
+```
+
+| Task | Checkpoint | Output | Task options |
+|---|---|---|---|
+| `classification` (default) | a classifier `.pth` | top-k species as JSON; `--output` saves it | `--top-k`, `--labels` |
+| `caption` | a `caption_*_best.pth` | the caption as JSON; `--output` saves it | `--beam-size` (1 = greedy), `--max-len`, `--encoder-checkpoint` |
+| `colorization` | `best.pth` or `latest.pth` of a colorization run | the colorized PNG plus a grayscale, colorized and original comparison, in `outputs/predictions/` or `--output` | none |
+
+All three take `--device` (default `cpu`). A caption checkpoint records which Milestone 1 encoder its
+decoder was trained with, so only `--checkpoint` is needed; pass `--encoder-checkpoint` if that file moved.
+A colorization checkpoint holds the whole model, so it needs no other file.
+
+Caption training and caption prediction use the caption training framework (`src/captioning.py`). Until
+it is merged, `train --task caption` stops with a message saying so.
 
 ## Prepare data and inspect it
 
@@ -278,6 +327,39 @@ unrecorded information. See [tracking instructions](docs/tensorboard.md) and
 The TensorBoard logs for the tuning trials and tuned runs were written to Google Drive with
 `--log-dir` and are not in the repository; their settings and per-epoch histories are in the
 result files named above.
+
+## Caption metrics and baselines
+
+`src/evaluation/captioning.py` scores generated captions against all reference captions of each image
+(7 to 10 per image after cleaning). `caption_scores(hypotheses, references)` returns every metric at once;
+higher is better for all of them. The definitions follow the COCO caption evaluation code, which most
+published captioning results use, so our scores can be compared with theirs.
+
+| Metric | Range | What it measures |
+|---|---|---|
+| BLEU-1 to BLEU-4 | 0 to 1 | Share of the caption's 1- to 4-word sequences found in a reference, counted over the whole split, with a penalty for captions shorter than the references |
+| ROUGE-L | 0 to 1 | Longest sequence of words shared with a reference in the same order, gaps allowed |
+| CIDEr-D | 0 to 10 | Agreement with the references on 1- to 4-word sequences, where sequences used for many images (such as "this bird has") count little and specific ones (such as "red crown") count a lot |
+
+To read a score, compare it with what simple captions get without any model:
+
+```bash
+python -m src.cli caption-baselines
+```
+
+| Test split (5,794 images) | BLEU-1 | BLEU-4 | ROUGE-L | CIDEr |
+|---|---|---|---|---|
+| Human: an image's first reference against its other references | 0.738 | 0.233 | 0.482 | 0.230 |
+| The same caption for every image: "this bird has wings that are brown and has a white belly" | 0.874 | 0.576 | 0.706 | 0.377 |
+| A random train caption | 0.697 | 0.209 | 0.477 | 0.097 |
+| A random train caption of the same species | 0.766 | 0.283 | 0.522 | 0.252 |
+
+The table is saved in `outputs/tables/captioning/caption_baselines.csv`, with the validation split too.
+Many CUB captions follow one template: 63% of test images have a reference that starts with "this bird has
+wings that are". A caption written to that template beats a human caption on every metric while ignoring
+the image, so a high BLEU alone does not mean a good model. CIDEr resists this best: it gives a random
+caption less than half the human score, where BLEU-4 puts the two almost level. Choose caption models on
+CIDEr, check that they beat the constant caption, and read their example captions.
 
 ## Verification and project status
 

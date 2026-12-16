@@ -55,6 +55,41 @@ def training_runner(args, parser):
     return train_fn
 
 
+TRAIN_TASKS = {
+    # task: the command of this CLI that trains it, or for caption the module whose main() does
+    "classification": "transfer",
+    "colorization": "colorization-train",
+    "caption": "src.captioning",
+}
+TRAIN_EPILOG = """\
+Every option after --task goes to that task's own training command:
+  classification  -> python -m src.cli transfer            (default config: configs/transfer.yaml)
+  colorization    -> python -m src.cli colorization-train  (default config: configs/colorization.yaml)
+  caption         -> python -m src.captioning              (--config configs/<decoder>.yaml is required)
+`python -m src.cli train --task <task> --help` lists the options of that task."""
+
+
+def run_train(task, extra, help_requested, train_parser) -> None:
+    """Send `train --task <task> [options]` to the command that trains that task."""
+    if task is None:
+        if help_requested:
+            train_parser.print_help()
+            return
+        train_parser.error("--task is required")
+    extra = [*extra, "--help"] if help_requested else list(extra)
+    if task == "caption":
+        try:
+            from src.captioning import main as caption_main
+        except ModuleNotFoundError as error:
+            if error.name != "src.captioning":
+                raise
+            train_parser.error("caption training needs src/captioning.py from the caption training framework "
+                               "(branch feat/caption-training), which is not merged yet")
+        caption_main(extra)
+    else:
+        main([TRAIN_TASKS[task], *extra])
+
+
 def main(argv=None) -> None:
     # captions contain characters like U+FFFD; print them as � instead of crashing on
     # consoles or redirected output that cannot encode them (e.g. cp1252 on Windows)
@@ -130,13 +165,29 @@ def main(argv=None) -> None:
     baselines.add_argument("--seed", type=int, default=42, help="Seed of the random caption choices")
     baselines.add_argument("--table-dir", default="outputs/tables/captioning", help="Where to save caption_baselines.csv")
 
-    predict = sub.add_parser("predict", help="Classify one image using a trained checkpoint, without loading the dataset")
-    predict.add_argument("--checkpoint", required=True)
-    predict.add_argument("--image", required=True)
-    predict.add_argument("--top-k", type=int, default=5)
+    train = sub.add_parser("train", add_help=False, allow_abbrev=False, epilog=TRAIN_EPILOG,
+                           formatter_class=argparse.RawDescriptionHelpFormatter,
+                           help="Train a model for one task: classification, colorization or caption",
+                           description="Train a model for one task.")
+    train.add_argument("--task", choices=TRAIN_TASKS, help="Which task to train")
+    train.add_argument("-h", "--help", action="store_true", help="Show this help, or the task's options with --task")
+
+    predict = sub.add_parser("predict", help="Run one trained model on one image: species, caption or colorized image")
+    predict.add_argument("--task", choices=["classification", "caption", "colorization"], default="classification",
+                         help="classification (default): top-k species; caption: one sentence; "
+                              "colorization: the colorized image plus a grayscale | colorized | original comparison")
+    predict.add_argument("--checkpoint", required=True,
+                         help="A classifier .pth, a caption_*.pth, or a colorization best.pth / latest.pth")
+    predict.add_argument("--image", required=True, help="Image file to run the model on")
     predict.add_argument("--device", default="cpu", choices=["auto", "cpu", "cuda", "mps"])
-    predict.add_argument("--labels", help="JSON list in class-index order, required only for legacy checkpoints without labels")
-    predict.add_argument("--output", help="Optional JSON prediction output")
+    predict.add_argument("--output", help="classification and caption: optional JSON output; "
+                                          "colorization: colorized PNG (default outputs/predictions/<name>_colorized.png)")
+    predict.add_argument("--top-k", type=int, default=5, help="classification: how many species to list")
+    predict.add_argument("--labels", help="classification: JSON list in class-index order, required only for legacy "
+                                          "checkpoints without labels")
+    predict.add_argument("--beam-size", type=int, help="caption: beam width, 1 = greedy (default: the checkpoint's)")
+    predict.add_argument("--max-len", type=int, help="caption: most words to write (default: the checkpoint's)")
+    predict.add_argument("--encoder-checkpoint", help="caption: Milestone 1 encoder .pth, if it moved since training")
 
     tb_import = sub.add_parser("tensorboard-import", help="Import saved training JSON histories into TensorBoard")
     tb_import.add_argument("--runs-dir", nargs="+", default=["outputs/tables/transfer_runs"])
@@ -151,7 +202,14 @@ def main(argv=None) -> None:
     colorization = sub.add_parser("colorization-train", help="Train or resume a grayscale-to-RGB colorization model")
     add_colorization_arguments(colorization)
 
-    args = parser.parse_args(argv)
+    # Known args only so that `train` can pass the rest on to the task's command; any other command still
+    # rejects options it does not know.
+    args, extra = parser.parse_known_args(argv)
+    if args.command == "train":
+        return run_train(args.task, extra, args.help, train)
+    if extra:
+        parser.error(f"unrecognized arguments: {' '.join(extra)}")
+
     if args.command == "colorization-train":
         from src.colorization_experiment import run_colorization_experiment
 
@@ -163,8 +221,15 @@ def main(argv=None) -> None:
             colorization.error(str(error))
         print("Experiment summary:", result["summary_path"])
     elif args.command == "predict":
-        from src.predict import run_prediction
-        run_prediction(args)
+        if args.task == "caption":
+            from src.caption_predict import run_caption_prediction
+            run_caption_prediction(args)
+        elif args.task == "colorization":
+            from src.colorization_predict import run_colorization_prediction
+            run_colorization_prediction(args)
+        else:
+            from src.predict import run_prediction
+            run_prediction(args)
     elif args.command == "gradcam":
         from src.grad_cam import run_reports
         run_reports(args)
