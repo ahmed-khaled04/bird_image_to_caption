@@ -70,8 +70,9 @@ evaluation defaults to automatic selection. Use `--device cpu` for portable eval
 ## Colorization training and handoff
 
 Member 1 completed the production run on Apple MPS. Epoch 30 of 30 had the
-lowest validation L1, **0.046546394**. Member 2 owns held-out test evaluation
-using the selected checkpoint. The production training settings, checkpoint
+lowest validation L1, **0.046546394**. On the held-out test split it scores
+**24.14 dB PSNR and 0.0474 MAE** (left gray: 22.96 dB and 0.0578); see the
+[evaluation and failure analysis](docs/colorization_evaluation.md). The production training settings, checkpoint
 SHA-256, Google Drive artifacts, and final verification are recorded here.
 [Production run and artifacts](docs/colorization_col07.md)
 
@@ -82,6 +83,12 @@ The following command uses the production configuration on Apple MPS.
 ```bash
 python -m src.cli train --task colorization --config configs/colorization.yaml --device mps --num-workers 0
 tensorboard --logdir outputs/tensorboard/colorization --host 127.0.0.1 --port 6006
+```
+
+To score a checkpoint and save comparison figures:
+
+```bash
+python -m src.cli evaluate --task colorization --checkpoint /path/to/best.pth --split test
 ```
 
 For one-image prediction, download the selected `best.pth` and use the
