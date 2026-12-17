@@ -146,16 +146,24 @@ def main(argv=None) -> None:
     gradcam.add_argument("--examples", type=int, default=3, help="Examples per correct/wrong category")
     gradcam.add_argument("--max-images", type=int, help="Optional maximum number of images to scan")
     gradcam.add_argument("--device", default="cpu", choices=["cpu", "cuda", "mps"])
-    evaluation = sub.add_parser("evaluate", help="Score saved checkpoints on validation and one selected run on test")
+    evaluation = sub.add_parser("evaluate", help="Score saved classifiers, or a colorization model with --task")
+    evaluation.add_argument("--task", choices=["classification", "colorization"], default="classification",
+                            help="classification (default): saved runs on validation, one of them on test; "
+                                 "colorization: MAE, PSNR and comparison figures for one checkpoint")
     evaluation.add_argument("--data-dir", default="data/processed")
     evaluation.add_argument("--runs-dir", default="outputs/tables/transfer_runs")
     evaluation.add_argument("--checkpoint-dir", help="Directory containing recovered or relocated checkpoints (also checks models/ and legacy outputs/checkpoints/)")
-    evaluation.add_argument("--table-dir", default="outputs/tables/evaluation")
-    evaluation.add_argument("--fig-dir", default="outputs/figures/evaluation")
+    evaluation.add_argument("--table-dir", help="Default outputs/tables/evaluation, or outputs/tables/colorization")
+    evaluation.add_argument("--fig-dir", help="Default outputs/figures/evaluation, or outputs/figures/colorization")
     evaluation.add_argument("--runs", nargs="+", help="Evaluate only these saved runs")
     evaluation.add_argument("--test-run", help="Run the final test evaluation for this one validation-selected model")
     evaluation.add_argument("--num-workers", type=int, default=0)
     evaluation.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
+    evaluation.add_argument("--checkpoint", help="colorization: the best.pth to score (required)")
+    evaluation.add_argument("--split", choices=["validation", "test"], default="test", help="colorization: which split")
+    evaluation.add_argument("--batch-size", type=int, default=32, help="colorization: images per batch")
+    evaluation.add_argument("--limit", type=int, help="colorization: only the first N images (saved under outputs/dry_run)")
+    evaluation.add_argument("--examples", type=int, default=6, help="colorization: images per comparison figure")
 
     baselines = sub.add_parser("caption-baselines",
                                help="Score caption baselines without a model (human, constant, random and same-species "
@@ -268,10 +276,22 @@ def main(argv=None) -> None:
         else:
             objective = synthetic_objective if args.dry_run else make_objective(config, train_fn, checkpoint_dir)
             run_tuning(config, objective, table_dir, fig_dir)
+    elif args.command == "evaluate" and args.task == "colorization":
+        if not args.checkpoint:
+            evaluation.error("--task colorization requires --checkpoint")
+        from src.colorization_evaluate import run_colorization_evaluation
+        try:
+            run_colorization_evaluation(args)
+        except (OSError, ValueError) as error:
+            evaluation.error(str(error))
     elif args.command == "evaluate":
+        if args.checkpoint:
+            evaluation.error("--checkpoint is for --task colorization; classification reads saved runs (--runs-dir)")
         run_evaluation(Path(args.data_dir), Path(args.runs_dir),
                        Path(args.checkpoint_dir) if args.checkpoint_dir else None,
-                       Path(args.table_dir), Path(args.fig_dir), args.runs, args.test_run, args.num_workers, args.device)
+                       Path(args.table_dir or "outputs/tables/evaluation"),
+                       Path(args.fig_dir or "outputs/figures/evaluation"),
+                       args.runs, args.test_run, args.num_workers, args.device)
     elif args.command == "caption-baselines":
         from datasets import load_from_disk
         from src.evaluation.caption_baselines import run_caption_baselines
