@@ -107,7 +107,7 @@ Every option after `--task` goes to that task's own training command, which stay
 |---|---|---|---|
 | `classification` | `python -m src.cli transfer` | `configs/transfer.yaml` (default) | [Train classifiers](#train-classifiers) |
 | `colorization` | `python -m src.cli colorization-train` | `configs/colorization.yaml` (default) | [colorization guide](docs/colorization_training_cli.md) |
-| `caption` | `python -m src.captioning` | required: `configs/lstm.yaml`, `gru.yaml`, `lstm_attention.yaml` or `gru_attention.yaml` | `train --task caption --help` |
+| `caption` | `python -m src.captioning` | required: `configs/lstm.yaml`, `gru.yaml`, `lstm_attention.yaml`, `gru_attention.yaml` or `transformer.yaml` | `train --task caption --help` |
 
 `python -m src.cli train --task <task> --help` lists a task's options. For example, a one-epoch caption
 check on 32 images is `python -m src.cli train --task caption --config configs/gru.yaml --limit 32 --epochs 1`.

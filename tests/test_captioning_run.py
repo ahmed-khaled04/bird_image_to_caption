@@ -58,7 +58,7 @@ class RunCaptionTrainingTests(unittest.TestCase):
         words = {word for caption in CAPTIONS for word in caption.split()}
         self.assertEqual(result["vocab_size"], 4 + len(words))       # specials + every train word (min_freq 1)
         decoder, vocab, metadata = load_caption_checkpoint(result["checkpoint_path"])
-        self.assertEqual(metadata["decoder_config"]["decoder"], "gru")
+        self.assertEqual(metadata["decoder_config"]["decoder"], self.config["decoder"])
         self.assertEqual(metadata["encoder"]["encoder_checkpoint"], str(self.encoder_path))
         self.assertEqual(metadata["run"]["train_captions"], 6 * 3)
         self.assertEqual(metadata["epoch"], result["best_epoch"])
@@ -90,7 +90,9 @@ class RunCaptionTrainingTests(unittest.TestCase):
         self.config["training"].update(metric="cider", epochs=3)
         result = run_caption_training(self.config, device="cpu", samples=0)
         ciders = [row["cider"] for row in result["history"]]
-        self.assertEqual(result["best_epoch"], ciders.index(max(ciders)) + 1)
+        # the highest CIDEr; among equal CIDEr, the lowest validation loss (commit 8's tie rule)
+        best = min((row for row in result["history"] if row["cider"] == max(ciders)), key=lambda row: row["val_loss"])
+        self.assertEqual(result["best_epoch"], best["epoch"])
         _, _, metadata = load_caption_checkpoint(result["checkpoint_path"])
         self.assertEqual((metadata["metric_name"], metadata["metric_value"]), ("cider", max(ciders)))
 

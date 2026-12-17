@@ -1,0 +1,55 @@
+# Image captioning (Task 2.2) with the Transformer decoder.
+# Same encoder, data, vocabulary, metric and epochs as lstm.yaml / gru.yaml; only the decoder and the settings a
+# Transformer needs (warmup, label smoothing, AdamW) differ.
+
+task: caption
+decoder: transformer          # lstm | gru | lstm_attention | gru_attention | transformer, built by src.models.factory.build_decoder
+
+# Frozen Milestone 1 encoder: the final tuned EfficientNet-B0. Its last map is 1280 channels on a 7x7 grid,
+# so the decoder gets features of shape (B, 49, 1280).
+encoder: efficientnet_b0
+encoder_checkpoint: models/efficientnet_b0_efficientnet_b0_tuned_20_20261101T171838097211Z_447a2e7fc69a4f978c0f84a57505b2f3_best.pth
+
+decoder_args:
+  d_model: 256                # size of every word and region vector inside the Transformer
+  num_heads: 8                # attention heads per layer (32 numbers each)
+  num_layers: 3               # decoder layers: masked self-attention, cross-attention to the regions, feed-forward
+  ff_dim: 1024                # width of the feed-forward part of each layer
+  dropout: 0.2                # ~5,000 training images: regularize more than a big-data Transformer would
+  num_regions: 49             # 7 x 7 grid of the encoder's last map; each region gets a learned position
+  tie_weights: true           # the word embedding doubles as the output layer: fewer weights
+
+data:
+  data_dir: data/processed
+  image_size: 224             # same preprocessing as Milestone 1, so the frozen encoder sees what it was trained on
+  min_freq: 5                 # vocabulary: train words seen at least 5 times (1,120 words + 4 special tokens)
+  max_words: 32               # captions cut at the 99th percentile of train caption length
+  augment: false              # flips and colour jitter can contradict a caption that names a side or a colour
+  cache_features: true        # encode each image once and save its features (data/features/); epochs then train
+                              # on the saved features instead of re-encoding the image for each of its captions
+  feature_dtype: float16      # half the memory of float32 (about 640 MB for train); cast back to float32 per batch
+  batch_size: 64
+  num_workers: 2              # Colab and Kaggle give 2 CPU cores
+
+# Read by the training loop (src/training/caption_trainer.py).
+training:
+  epochs: 20
+  optimizer: adamw            # Adam with weight decay applied to the weights directly, the usual Transformer choice
+  lr: 5.0e-4                  # the peak learning rate, reached at the end of the warmup
+  weight_decay: 0.01
+  grad_clip: 1.0
+  label_smoothing: 0.1        # train towards "90% the right word": less overconfident
+  scheduler: warmup           # rise linearly to lr over warmup_steps batches, then decay as 1/sqrt(step)
+  warmup_steps: 800           # about one epoch of batches: big early steps on random attention weights can wreck it
+  early_stopping: 8           # stop after 8 epochs without a better `metric`. More than the RNNs' 4: the
+                              # Transformer's per-epoch CIDEr jumps up and down while its validation loss still falls
+                              # (with 4 it stopped at epoch 6 with CIDEr 0.51; with 8 it reached 0.61 at epoch 15)
+  score_captions: true        # after each epoch, caption the validation images and score them (BLEU, ROUGE-L, CIDEr)
+  metric: cider               # picks the best epoch. Not bleu4: one fixed generic sentence scores BLEU-4 0.57
+                              # on validation, far above real human captions (0.24); CIDEr ranks it below them
+  seed: 42
+
+generation:
+  max_len: 33                 # 32 words + <eos>
+  beam_size: 3                # 1 = greedy (fast, for per-epoch checks); 3 for the final scores
+  score_beam_size: 1          # the per-epoch scores use greedy decoding, to stay fast
