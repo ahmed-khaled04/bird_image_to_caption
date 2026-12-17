@@ -9,6 +9,7 @@ from src.models.encoder import ScratchEncoder
 from src.models.pretrained import EfficientNetEncoder, ResNetEncoder
 from src.models.attention_decoder import AttentionGRUDecoder, AttentionLSTMDecoder
 from src.models.rnn_decoder import GRUDecoder, LSTMDecoder
+from src.models.transformer_decoder import TransformerCaptionDecoder
 
 ENCODERS = {
     "scratch": ScratchEncoder,
@@ -17,12 +18,13 @@ ENCODERS = {
     "efficientnet_b0": EfficientNetEncoder,
 }
 
-# Caption decoders, picked by the config key `decoder`. The Transformer decoder joins as "transformer".
+# Caption decoders, picked by the config key `decoder`.
 DECODERS = {
     "lstm": LSTMDecoder,
     "gru": GRUDecoder,
     "lstm_attention": AttentionLSTMDecoder,
     "gru_attention": AttentionGRUDecoder,
+    "transformer": TransformerCaptionDecoder,
 }
 
 
