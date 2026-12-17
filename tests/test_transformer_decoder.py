@@ -79,6 +79,63 @@ class TransformerDecoderTests(unittest.TestCase):
         self.assertLess(evaluate_loss(None, decoder, loader, "cpu", PAD)["loss"], 0.05)
 
 
+class TransformerGenerationTests(unittest.TestCase):
+    def setUp(self):
+        self.decoder = make_decoder().eval()
+        self.features = torch.randn(B, N, D, generator=torch.Generator().manual_seed(2))
+
+    def test_step_matches_the_last_position_of_forward(self):
+        state = self.decoder.init_state(self.features)
+        prefix = torch.tensor([[SOS, 5, 6], [SOS, 7, 8], [SOS, 9, 10]])
+        for t in range(prefix.size(1)):
+            scores, state = self.decoder.step(prefix[:, t], state, self.features)
+        torch.testing.assert_close(scores, self.decoder(self.features, prefix)[:, -1])
+        torch.testing.assert_close(state[1], prefix)
+
+    def test_greedy_picks_what_forward_scores_highest(self):
+        """Every generated word is the argmax of forward on <sos> + the words before it."""
+        generated = self.decoder.generate(self.features, max_len=8, beam_size=1)
+        for row in range(B):
+            words = generated[row].tolist()
+            for t, word in enumerate(words):
+                if t > 0 and words[t - 1] in (EOS, PAD):
+                    self.assertEqual(word, PAD)                     # after <eos>, only padding
+                    continue
+                prefix = torch.tensor([[SOS] + words[:t]])
+                self.assertEqual(word, self.decoder(self.features[row:row + 1], prefix)[0, -1].argmax().item())
+
+    def test_stops_at_eos_or_max_len(self):
+        decoder = make_decoder().eval()
+        with torch.no_grad():
+            decoder.output.bias.zero_()
+            decoder.output.bias[EOS] = 100.0                         # <eos> always wins
+        generated = decoder.generate(self.features, max_len=8)
+        self.assertEqual(generated.tolist(), [[EOS]] * B)
+        long = self.decoder.generate(self.features, max_len=5)
+        self.assertLessEqual(long.size(1), 5)
+
+    def test_beam_search(self):
+        greedy = self.decoder.generate(self.features, max_len=8, beam_size=1)
+        beam = self.decoder.generate(self.features, max_len=8, beam_size=3)
+        self.assertEqual(beam.size(0), B)
+        self.assertLessEqual(beam.size(1), 8)
+        self.assertEqual(beam.dtype, torch.long)
+        torch.testing.assert_close(self.decoder.generate(self.features, max_len=8, beam_size=3), beam)  # deterministic
+        self.assertEqual(greedy.size(0), B)
+
+    def test_beam_search_keeps_the_most_likely_caption_per_word(self):
+        """With length normalization, beam search's caption is at least as likely per word as greedy's."""
+        def per_word_log_prob(caption, row):
+            words = [w for w in caption if w != PAD]
+            prefix = torch.tensor([[SOS] + words[:-1]])
+            log_probs = torch.log_softmax(self.decoder(self.features[row:row + 1], prefix)[0], dim=-1)
+            return sum(log_probs[t, w].item() for t, w in enumerate(words)) / len(words)
+        greedy = self.decoder.generate(self.features, max_len=6, beam_size=1).tolist()
+        beam = self.decoder.generate(self.features, max_len=6, beam_size=4).tolist()
+        for row in range(B):
+            self.assertGreaterEqual(per_word_log_prob(beam[row], row) + 1e-5, per_word_log_prob(greedy[row], row))
+
+
 class SinusoidalPositionsTests(unittest.TestCase):
     def test_values_and_length_limit(self):
         table = SinusoidalPositions(8, max_len=10)(10)

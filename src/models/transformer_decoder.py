@@ -12,11 +12,17 @@ decoder keeps every position and, in each layer, lets every word look at:
 
 Training sees the whole caption at once and computes every position in parallel; the causal mask keeps
 position t from seeing words after t, so it still learns to predict the next word honestly.
+
+Generation reuses the RNN decoders' greedy and beam search (RNNDecoder.generate): they only need init_state,
+step and _select_state. For an RNN the "state" is its memory vector; here it is the encoded image plus the words
+written so far, and each step runs the layers on that prefix and keeps the last position's scores.
 """
 import math
 
 import torch
 from torch import nn
+
+from src.models.rnn_decoder import RNNDecoder
 
 
 class SinusoidalPositions(nn.Module):
@@ -106,3 +112,34 @@ class TransformerCaptionDecoder(nn.Module):
     def extra_loss(self, tokens: torch.Tensor) -> torch.Tensor:
         """No loss term beyond the cross-entropy (the attention decoders add one; this one does not)."""
         return torch.zeros((), device=tokens.device)
+
+    # --- generation: the three methods RNNDecoder's greedy and beam search call -------------------------------
+
+    def init_state(self, features: torch.Tensor):
+        """Starting state for generation: (encoded image (B, N, d_model), words so far (B, 0)).
+        The image is encoded once here, not again at every step."""
+        memory = self.encode_image(features)
+        return memory, torch.empty(features.size(0), 0, dtype=torch.long, device=features.device)
+
+    def step(self, words: torch.Tensor, state, features: torch.Tensor):
+        """One generation step: the latest word of each caption (B,) -> scores for the next word (B, V), new state.
+
+        Unlike an RNN, a Transformer has no running memory to update: it appends the word to the prefix and runs
+        the layers on the whole prefix (with the causal mask), keeping the last position. Captions are at most
+        34 tokens, so recomputing the short prefix each step is cheap. `features` is unused: the encoded image is
+        already in the state.
+        """
+        memory, prefix = state
+        prefix = torch.cat([prefix, words.unsqueeze(1)], dim=1)               # (B, t + 1)
+        return self.decode(memory, prefix)[:, -1], (memory, prefix)
+
+    @staticmethod
+    def _select_state(state, index):
+        """Keep some captions of the state (rows on dim 0), for beam search: which beams survive."""
+        memory, prefix = state
+        return memory[index], prefix[index]
+
+    # The search loops themselves are the RNN decoders': greedy for beam_size 1, beam search above. They only call
+    # the three methods above, so the Transformer reuses them unchanged (see RNNDecoder.generate for the details).
+    generate = RNNDecoder.generate
+    _beam_search = RNNDecoder._beam_search
