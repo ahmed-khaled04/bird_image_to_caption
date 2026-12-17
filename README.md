@@ -383,6 +383,29 @@ the image, so a high BLEU alone does not mean a good model. CIDEr resists this b
 caption less than half the human score, where BLEU-4 puts the two almost level. Choose caption models on
 CIDEr, check that they beat the constant caption, and read their example captions.
 
+### Scoring a trained caption model
+
+```bash
+python -m src.caption_evaluate --checkpoint models/caption_<run>_best.pth              # beam 3
+python -m src.caption_evaluate --checkpoint models/caption_<run>_best.pth --beam-size 1
+```
+
+This captions every validation and test image with the checkpoint's best epoch and adds one row per split to
+`outputs/tables/captioning/caption_results.csv` (a rerun replaces its row, other models' rows stay), with
+`distinct_captions` (share of images whose caption no other image got) and `words_used`. The captions go to
+`outputs/captions/`.
+
+| Test split (5,794 images) | BLEU-1 | BLEU-4 | ROUGE-L | CIDEr | Unique captions |
+|---|---|---|---|---|---|
+| Transformer, beam 3 | 0.918 | 0.684 | 0.758 | **0.779** | 0.6% |
+| Transformer, greedy | 0.911 | 0.601 | 0.698 | 0.622 | 10.2% |
+
+The Transformer (`configs/transformer.yaml`, best epoch 15 of 20, Milestone 1 fine-tuned EfficientNet-B0
+`efficientnet_b0_finetune.pt` as the encoder) doubles the constant caption's CIDEr. Its captions still
+follow the dataset's templates: with beam 3 it uses 141 different captions and 49 different words for
+the test set, changing mostly the colours and body parts. Its training curves are in
+`outputs/figures/captioning/transformer_training_curves.png` and `outputs/tables/captioning/transformer_history.csv`.
+
 ## Verification and project status
 
 ```bash
