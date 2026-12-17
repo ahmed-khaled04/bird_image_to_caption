@@ -147,7 +147,8 @@ def fit_caption(encoder, decoder, loaders, optimizer, device, epochs: int, pad_i
     score_fn: optional, called as score_fn(decoder) after each epoch; returns a dict of scores where higher is
         better, e.g. {"bleu4": 0.21} from Mohamed's metrics on generated captions. They join the epoch's row.
     metric: what picks the best epoch. "val_loss" (lower is better, the default), or a key of score_fn's dict
-        (higher is better), e.g. "bleu4".
+        (higher is better), e.g. "cider". Ties on a score go to the lower validation loss: early on CIDEr can be
+        exactly 0 for several epochs, and the model is still improving.
     early_stopping: stop after this many epochs without improvement (None: always run every epoch).
     tracker: optional, gets tracker.log_epoch(row) after every epoch (see CaptionTensorBoardRun).
 
@@ -160,7 +161,7 @@ def fit_caption(encoder, decoder, loaders, optimizer, device, epochs: int, pad_i
     if metric != "val_loss" and score_fn is None:
         raise ValueError(f"metric '{metric}' needs a score_fn that returns it")
     lower_is_better = metric == "val_loss"
-    history, best_value, best_epoch, best_state = [], None, 0, None
+    history, best_value, best_epoch, best_state, best_val_loss = [], None, 0, None, None
     stopped_early = False
     started = time.perf_counter()
     for epoch in range(1, epochs + 1):
@@ -187,9 +188,14 @@ def fit_caption(encoder, decoder, loaders, optimizer, device, epochs: int, pad_i
                 scheduler.step()
 
         value = row[metric]
-        improved = best_value is None or (value < best_value if lower_is_better else value > best_value)
+        if best_value is None:
+            improved = True
+        elif lower_is_better:
+            improved = value < best_value
+        else:
+            improved = value > best_value or (value == best_value and val["loss"] < best_val_loss)
         if improved:
-            best_value, best_epoch = value, epoch
+            best_value, best_epoch, best_val_loss = value, epoch, val["loss"]
             best_state = {name: tensor.detach().cpu().clone() for name, tensor in decoder.state_dict().items()}
         extra = "".join(f" {key} {value:.4f}" for key, value in scores.items())
         print(f"epoch {epoch}/{epochs} | train loss {train['loss']:.4f} ce {train['cross_entropy']:.4f} | "

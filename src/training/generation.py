@@ -1,5 +1,5 @@
 """Write captions with a trained decoder: for a whole split (evaluation), a few images (progress checks)
-or one image file (the CLI's predict command).
+or one image file (the CLI's predict command). make_caption_score_fn also scores them, for the training loop.
 
 The decoding itself lives in each decoder's generate(features, max_len, beam_size): greedy when beam_size is 1,
 beam search above. These helpers only run the frozen encoder, call generate, and turn ids back into words.
@@ -11,6 +11,7 @@ from PIL import Image
 
 from src.data.dataset import DEFAULT_MAX_WORDS
 from src.data.transforms import eval_transform
+from src.evaluation.captioning import caption_scores
 
 DEFAULT_MAX_LEN = DEFAULT_MAX_WORDS + 1  # the longest training caption plus its <eos>
 
@@ -42,6 +43,27 @@ def generate_captions(encoder, decoder, loader, vocab, device, max_len: int = DE
         indices, hypotheses = indices[:limit], hypotheses[:limit]
     references = [loader.dataset.references[index] for index in indices]
     return {"indices": indices, "hypotheses": hypotheses, "references": references}
+
+
+# The keys caption_scores returns: what make_caption_score_fn gives fit_caption, and what `metric` can pick.
+CAPTION_METRICS = ("bleu1", "bleu2", "bleu3", "bleu4", "rouge_l", "cider")
+
+
+def make_caption_score_fn(encoder, loader, vocab, device, max_len: int = DEFAULT_MAX_LEN, beam_size: int = 1,
+                          limit: int = None):
+    """A score_fn for fit_caption: after each epoch, caption the images of a references loader and score them.
+
+    The returned function takes the decoder and gives caption_scores' dict (BLEU-1..4, ROUGE-L, CIDEr; higher is
+    better), computed against every reference caption of each image. Unlike the validation loss, this measures
+    the captions the model writes on its own, which is what we actually care about.
+    beam_size 1 (greedy) keeps it fast enough for every epoch; the final scores use beam search separately.
+    limit: score only the first N images, to save time on a slow GPU.
+    """
+    def score_fn(decoder) -> dict:
+        result = generate_captions(encoder, decoder, loader, vocab, device, max_len=max_len, beam_size=beam_size,
+                                   limit=limit)
+        return caption_scores(result["hypotheses"], result["references"])
+    return score_fn
 
 
 def sample_captions(encoder, decoder, loader, vocab, device, n: int = 5, max_len: int = DEFAULT_MAX_LEN) -> list:

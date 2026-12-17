@@ -11,7 +11,9 @@ from torch.utils.data import DataLoader, Dataset
 from src.data.vocabulary import Vocabulary
 from src.models.caption_encoder import FrozenCaptionEncoder
 from src.models.factory import build_classifier, build_decoder
-from src.training.generation import caption_image, generate_captions, sample_captions
+from src.evaluation.captioning import caption_scores
+from src.training.generation import (CAPTION_METRICS, caption_image, generate_captions, make_caption_score_fn,
+                                     sample_captions)
 
 V, D, N = 20, 8, 4
 
@@ -57,6 +59,13 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(len(generate_captions(None, self.decoder, self.loader, self.vocab, "cpu", limit=4)["indices"]), 4)
         samples = sample_captions(None, self.decoder, self.loader, self.vocab, "cpu", n=2, max_len=5)
         self.assertEqual([reference for _, reference in samples], ["reference 0 a", "reference 1 a"])
+
+    def test_score_fn_scores_the_generated_captions(self):
+        score_fn = make_caption_score_fn(None, self.loader, self.vocab, "cpu", max_len=6, limit=5)
+        scores = score_fn(self.decoder)
+        self.assertEqual(tuple(scores), CAPTION_METRICS)
+        result = generate_captions(None, self.decoder, self.loader, self.vocab, "cpu", max_len=6, limit=5)
+        self.assertEqual(scores, caption_scores(result["hypotheses"], result["references"]))
 
     def test_caption_one_image_file(self):
         encoder = FrozenCaptionEncoder(build_classifier("scratch", num_classes=5, widths=[4, D]).encoder)
