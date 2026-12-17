@@ -25,12 +25,19 @@ data:
   batch_size: 64
   num_workers: 2              # Colab and Kaggle give 2 CPU cores
 
-# Read by the training loop (src/training, Saif); proposed values, to be agreed with him.
+# Read by the training loop (src/training/caption_trainer.py).
 training:
   epochs: 20
   optimizer: adam
   lr: 4.0e-4
   grad_clip: 5.0              # RNNs can have exploding gradients; clip the gradient norm
+  weight_decay: 0.0
+  label_smoothing: 0.0        # 0.1 spreads 10% of each target over the other words; mainly for the Transformer
+  scheduler: plateau          # none | plateau | cosine | warmup (src.training.caption_trainer.build_scheduler)
+  lr_factor: 0.5              # plateau: halve the learning rate ...
+  lr_patience: 1              # ... after 1 epoch without a lower validation loss
+  early_stopping: 4           # stop after 4 epochs without a lower validation loss
+  metric: val_loss            # picks the best epoch; a BLEU key once the metrics are in
   seed: 42
 
 generation:
