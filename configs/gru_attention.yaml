@@ -22,6 +22,9 @@ data:
   min_freq: 5                 # vocabulary: train words seen at least 5 times (1,120 words + 4 special tokens)
   max_words: 32               # captions cut at the 99th percentile of train caption length
   augment: false              # flips and colour jitter can contradict a caption that names a side or a colour
+  cache_features: true        # encode each image once and save its features (data/features/); epochs then train
+                              # on the saved features instead of re-encoding the image for each of its captions
+  feature_dtype: float16      # half the memory of float32 (about 640 MB for train); cast back to float32 per batch
   batch_size: 64
   num_workers: 2              # Colab and Kaggle give 2 CPU cores
 
