@@ -183,8 +183,8 @@ It rebuilds the network, loads weights strictly, and returns the model in
 evaluation mode and its configured image size. Use the deterministic resize
 and crop, make a float grayscale batch in `[0, 1]`, and run the model under
 `torch.inference_mode()`. The selected checkpoint contains the encoder weights
-needed by this path. Member 2 owns held-out test PSNR, MAE and qualitative
-evaluation using the fixed selection.
+needed by this path. Held-out test PSNR, MAE and qualitative results are in
+the [evaluation and failure analysis](colorization_evaluation.md).
 
 Production training is verified on Apple MPS and checkpoint loading on CPU.
 CUDA execution for this colorization run is unverified. Bitwise reproduction
