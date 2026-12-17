@@ -79,6 +79,34 @@ class RunCaptionTrainingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "scratch"):
             run_caption_training(self.config, device="cpu")
 
+    def test_scores_captions_every_epoch_by_default(self):
+        result = run_caption_training(self.config, device="cpu", samples=0)
+        for row in result["history"]:
+            for key in ["bleu1", "bleu4", "rouge_l", "cider"]:
+                self.assertIn(key, row)
+        self.assertEqual(result["metric"], "val_loss")              # the test config does not set a metric
+
+    def test_cider_picks_the_best_epoch(self):
+        self.config["training"].update(metric="cider", epochs=3)
+        result = run_caption_training(self.config, device="cpu", samples=0)
+        ciders = [row["cider"] for row in result["history"]]
+        self.assertEqual(result["best_epoch"], ciders.index(max(ciders)) + 1)
+        _, _, metadata = load_caption_checkpoint(result["checkpoint_path"])
+        self.assertEqual((metadata["metric_name"], metadata["metric_value"]), ("cider", max(ciders)))
+
+    def test_scoring_can_be_switched_off(self):
+        self.config["training"]["score_captions"] = False
+        result = run_caption_training(self.config, device="cpu", epochs=1, samples=0)
+        self.assertNotIn("cider", result["history"][0])
+
+    def test_bad_metric_settings_are_refused_before_training(self):
+        self.config["training"]["metric"] = "accuracy"
+        with self.assertRaisesRegex(ValueError, "accuracy"):
+            run_caption_training(self.config, device="cpu")
+        self.config["training"].update(metric="cider", score_captions=False)
+        with self.assertRaisesRegex(ValueError, "score_captions"):
+            run_caption_training(self.config, device="cpu")
+
     def test_vocabulary_comes_from_train_only(self):
         vocab = build_vocabulary(Dataset.from_dict({"captions": [["red bird", "red crown"]]}), min_freq=2)
         self.assertEqual(vocab.itos[4:], ["red"])

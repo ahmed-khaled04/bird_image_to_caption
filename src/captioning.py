@@ -8,7 +8,9 @@ run_caption_training does, in order:
     2. load the cleaned splits and build the vocabulary from the train captions only;
     3. build the caption DataLoaders (train, validation, validation_references);
     4. load the frozen Milestone 1 encoder and build the decoder named by `decoder` in the config;
-    5. train with fit_caption, logging to TensorBoard with a few sample captions after every epoch;
+    5. train with fit_caption. After every epoch the model captions the validation images on its own and those
+       captions are scored (BLEU-1..4, ROUGE-L, CIDEr) against all their references; `training.metric` (CIDEr in
+       the configs) picks the best epoch. Everything is logged to TensorBoard, with a few sample captions;
     6. save the best epoch as a caption checkpoint (decoder + vocabulary + encoder file + history).
 
 The CLI (src/cli.py, `train --task caption`) can call run_caption_training with the same arguments.
@@ -30,7 +32,7 @@ from src.models.caption_encoder import FrozenCaptionEncoder
 from src.models.factory import build_decoder
 from src.training.caption_checkpoints import save_caption_checkpoint
 from src.training.caption_trainer import build_optimizer, build_scheduler, fit_caption
-from src.training.generation import DEFAULT_MAX_LEN, sample_captions
+from src.training.generation import CAPTION_METRICS, DEFAULT_MAX_LEN, make_caption_score_fn, sample_captions
 from src.training.tracking import CaptionTensorBoardRun
 
 
@@ -71,7 +73,10 @@ def run_caption_training(config: dict, *, data_dir=None, limit: int = None, epoc
     The keyword arguments override the config for one run: data_dir, limit (first N images of each split, for
     a quick check), epochs, encoder_checkpoint, device (default: cuda, then mps, then cpu), num_workers.
     log_dir: TensorBoard root (default outputs/tensorboard/captioning). checkpoint_dir: inside models/.
-    score_fn / samples: passed on to fit_caption / how many sample captions to show each epoch.
+    score_fn: what scores each epoch for fit_caption. By default (training.score_captions true) the validation
+        images are captioned greedily and scored with src.evaluation.captioning.caption_scores; pass one to replace
+        that, or set training.score_captions false to train on the validation loss alone (faster).
+    samples: how many sample captions to show each epoch.
     Returns the fit_caption result plus checkpoint_path, tensorboard_dir and vocab_size.
     """
     config = copy.deepcopy(config)
@@ -84,6 +89,13 @@ def run_caption_training(config: dict, *, data_dir=None, limit: int = None, epoc
     if encoder_checkpoint is not None:
         config["encoder_checkpoint"] = str(encoder_checkpoint)
     config.setdefault("name", config["decoder"])
+    metric = training.get("metric", "val_loss")
+    score_captions = score_fn is not None or training.get("score_captions", True)
+    if metric != "val_loss" and score_fn is None:
+        if metric not in CAPTION_METRICS:
+            raise ValueError(f"training.metric '{metric}' is not val_loss or one of {CAPTION_METRICS}")
+        if not score_captions:
+            raise ValueError(f"training.metric '{metric}' needs training.score_captions: true")
     device = torch.device(device) if device is not None else pick_device()
     seed = training.get("seed", 42)
     seed_everything(seed)
@@ -101,24 +113,28 @@ def run_caption_training(config: dict, *, data_dir=None, limit: int = None, epoc
     decoder = build_decoder(config["decoder"], feature_dim=encoder.feature_dim, vocab_size=vocab.vocab_size,
                             pad_id=vocab.pad_id, sos_id=vocab.sos_id, eos_id=vocab.eos_id,
                             **config.get("decoder_args", {})).to(device)
+    max_len = generation.get("max_len", DEFAULT_MAX_LEN)
+    if score_fn is None and score_captions:
+        score_fn = make_caption_score_fn(encoder, loaders["validation_references"], vocab, device, max_len=max_len,
+                                         beam_size=generation.get("score_beam_size", 1),
+                                         limit=training.get("score_limit"))
     optimizer = build_optimizer(decoder, training)
     scheduler, per_step = build_scheduler(optimizer, training, steps_per_epoch=len(loaders["train"]))
 
     trainable, total = count_parameters(decoder)
     run = {**config, "vocab_size": vocab.vocab_size, "feature_dim": encoder.feature_dim, "device": str(device),
-           "decoder_parameters": trainable, "limit": limit,
+           "decoder_parameters": trainable, "limit": limit, "metric": metric, "score_captions": score_captions,
            "train_captions": len(loaders["train"].dataset), "validation_images": len(data["validation"])}
     print(f"=== {config['name']}: {config['decoder']} decoder, {trainable:,} trainable weights, vocabulary "
           f"{vocab.vocab_size}, {run['train_captions']:,} training captions, {training['epochs']} epochs on {device}")
 
-    max_len = generation.get("max_len", DEFAULT_MAX_LEN)
     with CaptionTensorBoardRun(run, log_dir) as tracking:
         logger = _EpochLogger(tracking, encoder, decoder, loaders["validation_references"], vocab, device,
                               max_len, samples)
         result = fit_caption(encoder, decoder, loaders, optimizer, device, training["epochs"], vocab.pad_id,
                              grad_clip=training.get("grad_clip"), label_smoothing=training.get("label_smoothing", 0.0),
                              scheduler=scheduler, scheduler_per_step=per_step, score_fn=score_fn,
-                             metric=training.get("metric", "val_loss"), early_stopping=training.get("early_stopping"),
+                             metric=metric, early_stopping=training.get("early_stopping"),
                              tracker=logger)
         path = save_caption_checkpoint(decoder, vocab, run, epoch=result["best_epoch"], metric_name=result["metric"],
                                        metric_value=result["best_value"], history=result["history"],

@@ -49,6 +49,16 @@ class FitCaptionTests(unittest.TestCase):
         self.assertEqual(result["best_epoch"], 2)                     # highest, not lowest
         self.assertEqual([row["bleu4"] for row in result["history"]], [0.1, 0.5, 0.3])
 
+    def test_score_ties_go_to_the_lower_validation_loss(self):
+        """CIDEr stuck at 0 in the first epochs must not freeze the best epoch at 1 (or trigger early stopping)."""
+        with patch("src.training.caption_trainer.evaluate_loss",
+                   side_effect=[{"loss": 3.0, "perplexity": 20.1}, {"loss": 2.5, "perplexity": 12.2},
+                                {"loss": 2.8, "perplexity": 16.4}, {"loss": 2.4, "perplexity": 11.0}]):
+            result = self.fit(tiny_decoder(), epochs=4, score_fn=lambda decoder: {"cider": 0.0}, metric="cider",
+                              early_stopping=2)
+        self.assertEqual(result["best_epoch"], 4)
+        self.assertFalse(result["stopped_early"])
+
     def test_a_score_metric_needs_a_score_fn(self):
         with self.assertRaises(ValueError):
             self.fit(tiny_decoder(), metric="bleu4")
