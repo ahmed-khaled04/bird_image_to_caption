@@ -2,8 +2,8 @@
 \label{sec:experiments}
 
 Every experiment uses the splits of Table~\ref{tab:splits}, the seed 42, and $224\times224$ inputs. Each
-run keeps the weights of its best epoch on the \emph{validation} split; the test split is used only for the
-final models (Section~\ref{sec:evaluation}). Classification and captioning ran on free Colab T4 GPUs, and
+run keeps the weights of its best epoch on the \emph{validation} split; the test split is used only to report
+scores, never to choose a model (Section~\ref{sec:evaluation}). Classification and captioning ran on free Colab T4 GPUs, and
 colorization on an Apple M5 Pro laptop GPU (MPS). The settings of every run are in \texttt{configs/}.
 
 %---------------------------------------------------------------------------------------------------------
@@ -93,7 +93,7 @@ Section~\ref{sec:failures} discusses what we would try next.
 \subsection{Captioning: comparing decoders}
 
 \paragraph{Setup.} To compare decoders fairly, every caption run uses the same frozen EfficientNet-B0
-(\texttt{efficientnet\_b0\_tuned\_20}), the same cached features, vocabulary (1{,}124 tokens), data and
+(\texttt{efficientnet\_b0\_tuned\_20}), the same cached features, vocabulary (1{,}122 tokens), data and
 seed. Only the decoder and its optimizer settings change (Section~\ref{sec:models-cap}):
 \begin{itemize}
   \item \textbf{LSTM, GRU and GRU with attention}: Adam at $4\times10^{-4}$, gradient clipping at 5,

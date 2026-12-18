@@ -139,8 +139,8 @@ last map $F_5\in\R^{1280\times7\times7}$ is read row by row as $N=49$ region vec
 \end{equation}
 These features are computed once per image and cached, since the encoder never changes.
 
-\paragraph{Words.} The vocabulary holds the 1{,}120 train words seen at least 5 times, plus
-\texttt{<pad>}, \texttt{<sos>}, \texttt{<eos>} and \texttt{<unk>} ($|\mathcal{V}|=1{,}124$). A caption
+\paragraph{Words.} The vocabulary holds the 1{,}118 train words seen at least 5 times, plus
+\texttt{<pad>}, \texttt{<sos>}, \texttt{<eos>} and \texttt{<unk>} ($|\mathcal{V}|=1{,}122$). A caption
 $w_1,\dots,w_T$ (at most 32 words) is written as $w_0=\texttt{<sos>}$, the words, and
 $w_{T+1}=\texttt{<eos>}$. Every decoder defines the probability of a caption word by word,
 \begin{equation}
