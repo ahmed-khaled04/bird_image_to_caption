@@ -402,16 +402,43 @@ This captions every validation and test image with the checkpoint's best epoch a
 `distinct_captions` (share of images whose caption no other image got) and `words_used`. The captions go to
 `outputs/captions/`.
 
-| Test split (5,794 images) | BLEU-1 | BLEU-4 | ROUGE-L | CIDEr | Unique captions |
-|---|---|---|---|---|---|
-| Transformer, beam 3 | 0.918 | 0.684 | 0.758 | **0.779** | 0.6% |
-| Transformer, greedy | 0.911 | 0.601 | 0.698 | 0.622 | 10.2% |
+### Decoder comparison and final model
 
-The Transformer (`configs/transformer.yaml`, best epoch 15 of 20, Milestone 1 fine-tuned EfficientNet-B0
-`efficientnet_b0_finetune.pt` as the encoder) doubles the constant caption's CIDEr. Its captions still
-follow the dataset's templates: with beam 3 it uses 141 different captions and 49 different words for
-the test set, changing mostly the colours and body parts. Its training curves are in
-`outputs/figures/captioning/transformer_training_curves.png` and `outputs/tables/captioning/transformer_history.csv`.
+```bash
+python -m src.caption_compare --models-dir models --captions-dir outputs/captions
+```
+
+The LSTM, GRU and Transformer were trained on the same frozen `efficientnet_b0_tuned_20` encoder, data and
+seed, for at most 20 epochs with early stopping patience 8 on validation CIDEr. The optimizer settings are
+each decoder's own (`configs/`). **The GRU is the final captioning model**: it has the highest validation
+CIDEr with beam search (beam 3), the rule we select by. The test split is only reported.
+
+| Decoder | Validation CIDEr, beam 3 | Test CIDEr, beam 3 | Test BLEU-4, beam 3 | Test ROUGE-L, beam 3 | Test CIDEr, greedy | Weights | Time per epoch (T4) |
+|---|---|---|---|---|---|---|---|
+| LSTM | 0.708 | 0.722 | 0.672 | 0.752 | 0.533 | 3.1 M | 20 s |
+| **GRU** | **0.765** | **0.779** | **0.682** | **0.758** | 0.542 | 2.7 M | 20 s |
+| Transformer | 0.748 | 0.766 | 0.680 | 0.757 | **0.573** | 3.8 M | 35 s |
+| Same caption for every image | 0.366 | 0.377 | 0.576 | 0.706 | | | |
+
+![Decoder comparison](outputs/figures/captioning/decoder_comparison.png)
+
+- **GRU and Transformer are almost tied.** The GRU is 0.017 ahead on validation, and resampling the images
+  gives a 95% interval of -0.003 to 0.041, which includes zero. On test it is 0.013 ahead (0.004 to 0.021).
+  Each decoder was trained once, so another seed could change their order. The Transformer wins with greedy
+  decoding. The GRU is smaller and trains faster. Both are clearly ahead of the LSTM on CIDEr.
+- **Every decoder beats the constant caption**, by about two times on CIDEr.
+- **Beam search makes the captions repetitive.** The GRU writes only 132 different sentences for the 5,794
+  test images, nearly all of the form "this bird has wings that are ... and has a ...". Greedy captions vary
+  more but score lower. The scores reward the dataset's template, so they overstate how well a caption
+  describes its own bird.
+- **Known failure:** for one test image (index 4678) the GRU's beam search returns an empty caption.
+
+Training curves are in `decoder_training_curves.png`; the final model's best, worst and typical captions are in
+`final_model_*.png` (all in `outputs/figures/captioning/`). The tables are `decoder_comparison.csv`,
+`decoder_differences.csv` and `decoder_histories.csv` in `outputs/tables/captioning/`.
+`caption_results.csv` also keeps two earlier runs that are not part of the comparison: a Transformer on
+another encoder (`efficientnet_b0_finetune.pt`, which `transformer_history.csv`, `transformer_test_examples.json`
+and `transformer_training_curves.png` belong to) and an LSTM with patience 4.
 
 ## Verification and project status
 

@@ -87,22 +87,26 @@ def plot_caption_examples(examples: pd.DataFrame, get_image, references: list, p
 
 
 def save_caption_examples(split, hypotheses: list, out_dir: Path, name: str = "captions", per_group: int = 3,
-                          max_references: int = 3) -> dict:
+                          max_references: int = 3, figures=tuple(FIGURES), note: str = "") -> dict:
     """Choose and plot the examples for one split's generated captions.
 
     split: a processed dataset split with "image" and "captions" columns, in the order the captions were
     generated (e.g. loaders["test_references"].dataset follows the split's order).
     Saves <name>_good.png, <name>_bad.png, <name>_lengths.png and <name>_examples.csv (every example with its
     references) in out_dir, and returns their paths.
+    figures: which of "good", "bad" and "lengths" to make. note: added to the titles, e.g. the model's name.
     """
     references = list(split.select_columns(["captions"])["captions"])
     images = split.select_columns(["image"])
     if len(hypotheses) != len(references):
         raise ValueError(f"{len(hypotheses)} generated captions for a split of {len(references)} images")
     examples = select_examples(hypotheses, references, per_group)
+    examples = examples[examples["group"].isin([group for name_ in figures for group in FIGURES[name_][0]])]
     out_dir = Path(out_dir)
     paths = {}
-    for suffix, (groups, title) in FIGURES.items():
+    for suffix in figures:
+        groups, title = FIGURES[suffix]
+        title = f"{title}: {note}" if note else title
         paths[suffix] = out_dir / f"{name}_{suffix}.png"
         plot_caption_examples(examples[examples["group"].isin(groups)], lambda i: images[i]["image"], references,
                               paths[suffix], title, max_references)
