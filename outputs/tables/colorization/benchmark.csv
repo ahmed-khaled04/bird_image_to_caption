@@ -1,0 +1,5 @@
+model,images,mae,psnr,better_than_gray,colorfulness_ratio,our_psnr_lead,lead_low,lead_high
+Left gray,500,0.0574,23.2827,,0.0000,0.9848,0.5351,1.3937
+Ours,500,0.0468,24.2675,0.6820,0.6367,,,
+Zhang et al. 2016,500,0.0577,22.1472,0.4700,1.0254,2.1204,1.8278,2.4130
+Zhang et al. 2017,500,0.0466,24.1245,0.6340,0.7618,0.1431,-0.1008,0.3876

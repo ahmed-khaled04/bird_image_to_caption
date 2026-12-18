@@ -134,8 +134,8 @@ punctuation, digits, double spaces or a known typo; otherwise nothing is saved.
 
 \paragraph{Splits.} After dropping the 8 duplicate images, 15\% of the train split is held out as a
 validation set, stratified by species (seed 42), so every species has 4 or 5 validation images. All model
-choices (best epoch, hyperparameters, final model) are made on validation; the test set is scored once at
-the end.
+choices (best epoch, hyperparameters, final model) are made on validation; the test set is only used to
+report scores.
 
 \begin{table}[!htbp]
   \centering
@@ -156,7 +156,7 @@ the shorter side is resized to 256 and the central $224\times224$ crop is kept, 
 protocol, which keeps the bird in frame without distorting its shape.
 
 \paragraph{Caption tokens (\texttt{src/data/vocabulary.py}).} The vocabulary is built on the train split
-only: the 1{,}120 words seen at least 5 times, plus \texttt{<pad>}, \texttt{<sos>}, \texttt{<eos>} and
+only: the 1{,}118 words seen at least 5 times, plus \texttt{<pad>}, \texttt{<sos>}, \texttt{<eos>} and
 \texttt{<unk>}. Captions longer than 32 words (the 99th percentile) are cut, which keeps 99\% of them whole
 while keeping batches short.
 

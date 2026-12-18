@@ -1,13 +1,17 @@
-# From Pixels to Language: bird classification and shared encoder
+# From Pixels to Language: bird classification, colorization and captioning
 
-Milestone 1 uses CUB-200-2011 to study the data, train a scratch CNN, compare pretrained
-encoders, evaluate classification, and explain predictions with Grad-CAM. The final code
-runs through `python -m src.cli`; notebooks contain experiments. Colorization and caption
-models are Milestone 2 work. See [colorization training and handoff](#colorization-training-and-handoff)
-for the selected checkpoint and execution instructions.
-[Train and predict for every task](#train-and-predict-for-every-task) gives one `train` and one `predict`
-command for all three tasks; [Caption metrics and baselines](#caption-metrics-and-baselines) explains how
-captions are scored.
+One visual encoder, three tasks on CUB-200-2011. A CNN is trained to classify 200 bird species, then reused,
+frozen, to colorize grayscale photos and to write captions. The final code runs through `python -m src.cli`;
+notebooks contain experiments only. The full write-up is [the report](report/main.pdf).
+
+| Task | Final model | Test score (5,794 images) | Details |
+|---|---|---|---|
+| Classification | EfficientNet-B0, fine-tuned and tuned | 78.24% accuracy | [Milestone 1 results](#milestone-1-results) |
+| Colorization | U-Net decoder on the frozen encoder | 24.14 dB PSNR, 0.0474 MAE | [Colorization](#colorization-training-and-handoff) |
+| Captioning | GRU decoder on the frozen encoder, beam search | 0.779 CIDEr, 0.682 BLEU-4 | [Decoder comparison](#decoder-comparison-and-final-model) |
+
+Start with [Setup](#setup), then [Train and predict for every task](#train-and-predict-for-every-task).
+[Benchmarks](#benchmarks) compares the three models with published and open-source ones.
 
 ## Milestone 1 results
 
@@ -118,7 +122,8 @@ Every option after `--task` goes to that task's own training command, which stay
 
 `python -m src.cli train --task <task> --help` lists a task's options. For example, a one-epoch caption
 check on 32 images is `python -m src.cli train --task caption --config configs/gru.yaml --limit 32 --epochs 1`.
-`configs/cls.yaml` and `configs/caption.yaml` are empty placeholders; use the configs above.
+`configs/cls.yaml` trains only the final classifier (see the command at its top); `configs/caption.yaml` is an
+empty placeholder, so use a decoder's config for captions.
 
 Run one trained model on one image, without loading the dataset (`FINAL_CHECKPOINT` is assigned in
 [Recover trained weights](#recover-trained-weights)):
@@ -138,9 +143,6 @@ python -m src.cli predict --task colorization --checkpoint models/colorization/<
 All three take `--device` (default `cpu`). A caption checkpoint records which Milestone 1 encoder its
 decoder was trained with, so only `--checkpoint` is needed; pass `--encoder-checkpoint` if that file moved.
 A colorization checkpoint holds the whole model, so it needs no other file.
-
-Caption training and caption prediction use the caption training framework (`src/captioning.py`). Until
-it is merged, `train --task caption` stops with a message saying so.
 
 ## Prepare data and inspect it
 
@@ -410,8 +412,13 @@ python -m src.caption_compare --models-dir models --captions-dir outputs/caption
 
 The LSTM, GRU and Transformer were trained on the same frozen `efficientnet_b0_tuned_20` encoder, data and
 seed, for at most 20 epochs with early stopping patience 8 on validation CIDEr. The optimizer settings are
-each decoder's own (`configs/`). **The GRU is the final captioning model**: it has the highest validation
-CIDEr with beam search (beam 3), the rule we select by. The test split is only reported.
+each decoder's own (`configs/`). **The GRU is the final captioning model**: of these three it has the highest
+validation CIDEr with beam search (beam 3), the rule we select by. The test split is only reported.
+
+A GRU with attention (`configs/gru_attention.yaml`) was trained afterwards. It scored slightly higher on validation
+(0.775) and lower on test (0.769). That lead is within the noise of a single run, so we kept the plain GRU, which
+has about half the weights. This tie-break was decided after seeing the validation scores; the report's "Final
+model selection" section explains it.
 
 | Decoder | Validation CIDEr, beam 3 | Test CIDEr, beam 3 | Test BLEU-4, beam 3 | Test ROUGE-L, beam 3 | Test CIDEr, greedy | Weights | Time per epoch (T4) |
 |---|---|---|---|---|---|---|---|
@@ -440,16 +447,42 @@ Training curves are in `decoder_training_curves.png`; the final model's best, wo
 another encoder (`efficientnet_b0_finetune.pt`, which `transformer_history.csv`, `transformer_test_examples.json`
 and `transformer_training_curves.png` belong to) and an LSTM with patience 4.
 
+## Benchmarks
+
+| Task | Ours | Compared with | Their score |
+|---|---|---|---|
+| Classification (test accuracy) | 78.2% | EfficientNet-B0, Anwar et al. 2021 | 78.0% |
+| | | TransFG, He et al. 2022 (448x448 input) | 91.7% |
+| Colorization (PSNR, 500 random test images) | 24.27 dB | Zhang et al. 2017, run on the same images | 24.12 dB (a tie) |
+| | | Zhang et al. 2016, run on the same images | 22.15 dB |
+| Captioning (test CIDEr) | 0.779 | AoANet, Choudhury et al. 2023 | 0.759 |
+| | | BLIP-2, Choudhury et al. 2023 | 0.755 |
+
+These comparisons are only roughly fair: image size, training data and the number of reference captions differ.
+The report's "Benchmarking" section explains each difference and lists the sources;
+[caption benchmarks](docs/caption_benchmarks.md) has every caption score. To repeat the colorization
+comparison (it downloads the authors' weights, about 270 MB, and takes about 15 minutes on a CPU):
+
+```bash
+python -m src.colorization_benchmark
+```
+
+It writes `benchmark.csv` and `benchmark_per_image.csv` in `outputs/tables/colorization/`.
+
 ## Verification and project status
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The latest verification passed **30 tests**, a real limited-data training run, full validation
-for both available models, single-image prediction, trained-model Grad-CAM, and the tracking
-coverage export. See [reproducibility results](docs/reproducibility.md) for exact scope and
-[the milestone checklist](MILESTONE_1_CHECKLIST.md) for contributions and unfinished work.
+The suite has **445 tests** for all three tasks. On Windows, 12 tests of `tests/test_caption_evaluate.py` end
+with a `PermissionError` while deleting their temporary folder, because Windows locks the dataset files that are
+still open; their checks pass. All three final models were also run on a real photo with `predict`.
+
+Milestone 1 was verified with a real limited-data training run, full validation of both available models,
+single-image prediction, trained-model Grad-CAM, and the tracking coverage export. See
+[reproducibility results](docs/reproducibility.md) for the exact scope and
+[the milestone checklist](MILESTONE_1_CHECKLIST.md) for the Milestone 1 contributions.
 
 The tuning, tuned training, final test, and final Grad-CAM ran on a Colab T4 GPU using
 `notebooks/colab_train.ipynb` to set up the session. The 20-epoch tuned run was started from a

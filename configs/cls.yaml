@@ -1,0 +1,14 @@
+# The final classifier (Milestone 1), which is also the frozen encoder of the colorizer and the captioner:
+#   python -m src.cli train --task classification --config configs/cls.yaml --table-dir outputs/new_training/tables --fig-dir outputs/new_training/figures
+# Fine-tuned EfficientNet-B0 with the best random search settings, 20 epochs: 80.96% validation, 78.24% test accuracy.
+# The default --table-dir already holds this run's record, so without another folder the run is skipped as done.
+# All seven scratch and transfer runs are in configs/transfer.yaml.
+defaults:
+  epochs: 20
+  batch_size: 32
+  image_size: 224
+  optimizer: adamw
+  seed: 42
+  num_workers: 2       # Colab and Kaggle give 2 CPU cores
+runs:
+  - {name: efficientnet_b0_tuned_20, encoder: efficientnet_b0, freeze: false, lr: 0.00019241969769, weight_decay: 0.0028804714390215, dropout: 0.3608684274364102}

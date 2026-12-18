@@ -2,8 +2,9 @@
 \label{sec:evaluation}
 
 Every task is scored with several metrics, because each one misses something the others catch. All scores
-in this section are on the held-out test split (5{,}794 images), computed once after the final model of
-each task had been chosen on validation. The code is in \texttt{src/evaluation/}.
+in this section are on the held-out test split (5{,}794 images), and no model was chosen on them:
+every choice was made on validation. For captioning we report the test scores of all four decoders. One earlier
+classifier, EfficientNet-B0 with default settings and 10 epochs, was also scored on test (77.08\% accuracy). The code is in \texttt{src/evaluation/}.
 
 %---------------------------------------------------------------------------------------------------------
 \subsection{Classification}

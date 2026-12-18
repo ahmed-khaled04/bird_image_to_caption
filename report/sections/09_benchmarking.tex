@@ -1,4 +1,148 @@
 \section{Benchmarking}
 \label{sec:benchmarking}
 
-\todo{Captioning: published CUB results (\texttt{docs/caption\_benchmarks.md}). Classification: published CUB-200 accuracies still to be collected. Colorization: left-gray baseline, published results if any. Fairness of each comparison (split, metric, references).}
+We compare each final model with the work of others. For classification and captioning we use published
+results, read from the tables of the cited papers. For colorization we found no published score on our test
+split, so we ran two open-source models on our own test images. All our scores are on the official CUB-200-2011
+test split (5{,}794 images) unless stated otherwise.
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Classification}
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Test accuracy on CUB-200-2011. ``Input'' is the image size the network sees.}
+  \label{tab:bench-cls}
+  \begin{tabularx}{\linewidth}{Xlr}
+    \toprule
+    Model & Input & Accuracy \\
+    \midrule
+    \textbf{Ours}: EfficientNet-B0, fine-tuned & 224 & \textbf{78.2\%} \\
+    \midrule
+    \multicolumn{3}{l}{\emph{Standard networks, fine-tuned from ImageNet}} \\
+    EfficientNet-B0 \citep{anwar2021systematic} & not stated & 78.0\% \\
+    Inception-v3 \citep{anwar2021systematic} & not stated & 76.2\% \\
+    ResNet-50 \citep{anwar2021systematic} & not stated & 84.7\% \\
+    Inception-v3 \citep{cui2018large} & 299 & 82.8\% \\
+    \midrule
+    \multicolumn{3}{l}{\emph{Methods designed for fine-grained recognition}} \\
+    Bilinear CNN \citep{lin2017bilinear} & 448 & 84.1\% \\
+    Inception-v3 pre-trained on selected ImageNet and iNaturalist classes \citep{cui2018large} & 448 & 89.6\% \\
+    TransFG, a vision transformer \citep{he2022transfg} & 448 & 91.7\% \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Result.} The closest comparison is the same network: \citet{anwar2021systematic} fine-tune
+EfficientNet-B0 on CUB and report 78.0\%, against our 78.2\%. Our training therefore gets what is expected from
+this architecture. The best specialized method is 13.5 points ahead.
+
+\paragraph{Is it fair?} The test split and the metric are the same, and every model starts from weights
+pre-trained on other images. These differences remain:
+\begin{itemize}
+  \item \textbf{Image size.} The specialized methods use $448\times448$ images, four times as many pixels as
+        our $224\times224$. Look-alike species differ in small details, such as the shape of a bill, that a
+        small image loses.
+  \item \textbf{Training images.} We train on 5{,}088 images, because we hold out 898 for validation and
+        removed 8 duplicates. The official training split has 5{,}994.
+  \item \textbf{Model and pre-training.} Our network is small (4.3M weights), chosen because two other
+        tasks run on top of it. The strongest methods use larger networks, and the 89.6\% model was
+        pre-trained on many bird photos.
+  \item \textbf{Training recipe.} It matters as much as the network: the two papers report 76.2\% and 82.8\%
+        for the same Inception-v3. A difference of a few points between papers does not rank the models.
+  \item \textbf{Overlap with ImageNet.} The authors of CUB warn that some of its test images may also be in
+        ImageNet. This can raise the score of every model pre-trained on ImageNet, ours included.
+\end{itemize}
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Colorization}
+
+\paragraph{Why we ran the models ourselves.} The closest published result we found does not fit. TIC
+\citep{ghosh2022tic} colorizes birds, but uses the older CUB-200 set with its own random split, and it also
+reads a text description of the colours. We therefore ran two open-source colorizers with their released weights,
+both trained on ImageNet photos: \citet{zhang2016colorful}, which treats colour as classification over
+313 colour bins, and \citet{zhang2017realtime}, which predicts the colour directly (used without its optional
+user hints).
+
+\paragraph{Setup.} All methods get the same 500 randomly chosen test images (seed 42), the same
+$224\times224$ crop, the same grayscale input and our metrics. As in the authors' code, their networks see the
+image at $256\times256$, and the predicted colours are added to the lightness of the input. We used a
+sample because the full split takes over two hours on our CPU. The command is
+\texttt{python -m src.colorization\_benchmark}.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Colorization of the same 500 test images. ``Our lead'' is our mean PSNR minus theirs, with a
+  95\% interval from resampling the images.}
+  \label{tab:bench-col}
+  \begin{tabularx}{\linewidth}{Xrrrrr}
+    \toprule
+    Method & MAE & PSNR (dB) & Beats gray & Colourfulness & Our lead (dB) \\
+    \midrule
+    Left gray & 0.0574 & 23.28 & -- & 0\% & 0.98 (0.54 to 1.39) \\
+    \textbf{Ours} & 0.0468 & \textbf{24.27} & \textbf{68\%} & 64\% & -- \\
+    \citet{zhang2016colorful} & 0.0577 & 22.15 & 47\% & 103\% & 2.12 (1.83 to 2.41) \\
+    \citet{zhang2017realtime} & \textbf{0.0466} & 24.12 & 63\% & 76\% & 0.14 ($-0.10$ to 0.39) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Result.} Our model ties with \citet{zhang2017realtime}: the 0.14\,dB lead is within the noise, and
+their MAE is slightly lower. Their colours are also more vivid (76\% of the original colourfulness against our
+64\%). Our model is clearly ahead of \citet{zhang2016colorful} on both PSNR and MAE, but that model was built to
+give vivid colours, not a low pixel error. It restores the full colourfulness and pays for every vivid colour that
+is wrong, so it scores below even the gray image. PSNR and MAE favour a cautious model like ours.
+
+\paragraph{Is it fair?} The images, input and metrics are identical. The training data is not: our model
+was trained on 5{,}088 bird photos from this dataset, theirs on over a million general photos,
+with no fine-tuning on birds. This favours us on birds, so a tie does not mean that our model is the better colorizer in general.
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Captioning}
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Caption scores on CUB-200-2011 test images. Papers report scores multiplied by 100; here they are
+  on the scale of Section~\ref{sec:evaluation}. ``Refs'' is the number of reference captions per image. More
+  rows are in \texttt{docs/caption\_benchmarks.md}.}
+  \label{tab:bench-cap}
+  \begin{tabularx}{\linewidth}{Xrrrr}
+    \toprule
+    Model & Refs & BLEU-4 & ROUGE-L & CIDEr-D \\
+    \midrule
+    \textbf{Ours}: GRU, beam 3 & 7--10 & \textbf{0.682} & \textbf{0.758} & \textbf{0.779} \\
+    Ours: GRU, greedy & 7--10 & 0.556 & 0.666 & 0.542 \\
+    One fixed sentence for every image & 7--10 & 0.576 & 0.706 & 0.377 \\
+    \midrule
+    LSTM with attention (SAT) \citep{choudhury2023curious} & 10 & 0.455 & 0.622 & 0.407 \\
+    AoANet, attention on detected regions \citep{choudhury2023curious} & 10 & 0.654 & 0.738 & 0.759 \\
+    OFA-base, fine-tuned \citep{choudhury2023curious} & 10 & 0.623 & 0.729 & 0.702 \\
+    BLIP-2 2.7B, fine-tuned \citep{choudhury2023curious} & 10 & 0.633 & 0.738 & 0.755 \\
+    CNN-RNN, pre-trained on MSCOCO \citep{chen2017show} & not stated & 0.590 & 0.697 & 0.611 \\
+    LSTM on bird classifier features \citep{hendricks2016generating} & 5 & -- & -- & 0.420 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Result.} With beam search our GRU scores in the range of the best published models in
+Table~\ref{tab:bench-cap}, such as AoANet (CIDEr-D 0.759) and BLIP-2 (0.755), and above the published
+LSTM-style models (0.407 to 0.611). With greedy decoding it falls to 0.542, inside that LSTM range.
+
+\paragraph{Is it fair?} Only roughly, and we do not claim to beat these models:
+\begin{itemize}
+  \item \textbf{References.} We score against the 7 to 10 captions left after cleaning;
+        \citet{choudhury2023curious} use 10 and \citet{hendricks2016generating} use 5. The number of
+        references changes BLEU and CIDEr-D.
+  \item \textbf{Text processing.} Papers usually tokenize with the COCO tools. We score our cleaned, lowercase
+        captions, with typos corrected, which are easier to match.
+  \item \textbf{Test split.} \citet{choudhury2023curious} use the same 5{,}794 images. We did not find out which
+        split \citet{chen2017show} use.
+  \item \textbf{The metrics reward the template.} A single fixed sentence already beats the published SAT model
+        on BLEU-4 (0.576 against 0.455). Our GRU writes only 132 different sentences for the whole test
+        split, so a high score does not mean that its captions describe a bird better than those of BLIP-2.
+\end{itemize}
+
+\paragraph{Conclusion.} Our classifier matches the published result for the same network and is well behind the
+specialized methods. Our colorizer, trained only on birds, ties on bird photos with a well-known
+general colorizer. Our captions score like the best published ones, on metrics that this
+dataset makes easy to satisfy.
