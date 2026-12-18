@@ -66,6 +66,13 @@ class SaveCaptionExamplesTests(unittest.TestCase):
             self.assertIn("references", table.columns)
             self.assertEqual(len(table), 2 + 2 + 3 * 2)
 
+    def test_only_the_asked_figures(self):
+        split = Dataset.from_dict({"image": [Image.new("RGB", (40, 30))] * 6, "captions": REFERENCES})
+        with TemporaryDirectory() as directory:
+            paths = save_caption_examples(split, HYPOTHESES, Path(directory), per_group=1, figures=("good", "bad"))
+            self.assertEqual(set(paths), {"good", "bad", "examples"})
+            self.assertEqual(set(pd.read_csv(paths["examples"])["group"]), {"good", "bad"})
+
     def test_rejects_captions_for_another_split(self):
         split = Dataset.from_dict({"image": [Image.new("RGB", (8, 8))], "captions": [["a red bird"]]})
         with TemporaryDirectory() as directory, self.assertRaises(ValueError):

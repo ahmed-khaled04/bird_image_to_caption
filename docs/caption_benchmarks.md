@@ -17,9 +17,12 @@ our CIDEr `0.779` is `77.9` here.
 | **Ours**: constant caption | one fixed sentence for every image | 7–10 | 87.4 | 57.6 | – | 70.6 | 37.7 |
 | **Ours**: human | one reference scored against the others | 6–9 | 73.8 | 23.3 | – | 48.2 | 23.0 |
 | **Ours**: same species | random train caption of the same species | 7–10 | 76.6 | 28.3 | – | 52.2 | 25.2 |
-| **Ours**: Transformer, beam 3 ¹ | frozen EfficientNet-B0 + Transformer | 7–10 | 91.8 | 68.4 | – | 75.8 | 77.9 |
-| **Ours**: Transformer, greedy ¹ | same model | 7–10 | 91.1 | 60.1 | – | 69.8 | 62.2 |
-| **Ours**: LSTM / GRU | frozen EfficientNet-B0 + RNN | 7–10 | *to add* | | | | |
+| **Ours**: GRU, beam 3 (final model) ¹ | frozen EfficientNet-B0 + GRU | 7–10 | 91.9 | 68.2 | – | 75.8 | 77.9 |
+| **Ours**: GRU, greedy ¹ | same model | 7–10 | 90.6 | 55.6 | – | 66.6 | 54.2 |
+| **Ours**: Transformer, beam 3 ¹ | frozen EfficientNet-B0 + Transformer | 7–10 | 91.8 | 68.0 | – | 75.7 | 76.6 |
+| **Ours**: Transformer, greedy ¹ | same model | 7–10 | 90.5 | 57.8 | – | 68.0 | 57.3 |
+| **Ours**: LSTM, beam 3 ¹ | frozen EfficientNet-B0 + LSTM | 7–10 | 91.8 | 67.2 | – | 75.2 | 72.2 |
+| **Ours**: LSTM, greedy ¹ | same model | 7–10 | 90.0 | 56.3 | – | 67.1 | 53.3 |
 | Choudhury et al. 2023, Table 5 | SAT: ResNet-34 + LSTM | 10 | 87.0 | 45.5 | 31.3 | 62.2 | 40.7 |
 | Choudhury et al. 2023, Table 5 | AoANet: Faster R-CNN regions + attention on attention | 10 | 91.3 | 65.4 | 38.8 | 73.8 | 75.9 |
 | Choudhury et al. 2023, Table 5 | OFA-base, fine-tuned | 10 | 92.4 | 62.3 | 38.0 | 72.9 | 70.2 |
@@ -30,7 +33,7 @@ our CIDEr `0.779` is `77.9` here.
 | Hendricks et al. 2016, Table 1 | class label only, same sentence for the whole class ("Definition") | 5 | – | – | 27.9 | – | 43.8 |
 | Vedantam et al. 2017, Sec. 4 | Show-Attend-Tell style, image only (**validation**) | 5 | – | – | – | – | 49.1 |
 
-¹ From Saif's PR #28 (`outputs/tables/captioning/caption_results.csv`). Not merged yet, so the numbers may change.
+¹ From `outputs/tables/captioning/decoder_comparison.csv`.
 ² Their "Fine-tuning" row: trained on paired CUB data. The paper calls it the upper bound of their captioner.
 
 Splits: our test split is the official CUB test set (5,794 images), the same one Choudhury et al. use.
@@ -44,13 +47,13 @@ check which split Chen et al. test on.
    Hendricks et al. show the same effect: their "Definition" model, which writes one sentence per class,
    scores a higher CIDEr (43.8) than their image-based "Description" model (42.0).
    So on CUB, BLEU alone can't show that a model looks at the image. CIDEr and our baselines can.
-2. **Our Transformer's scores are as high as the best published ones.** Its CIDEr (77.9) is close to
-   AoANet (75.9) and BLIP-2 (75.5), and above every LSTM result listed here (40.7–61.1).
+2. **Our scores are in the range of the best published ones.** With beam 3, our GRU's CIDEr (77.9) is close to
+   AoANet (75.9) and BLIP-2 (75.5), and above the published LSTM results listed here (40.7–61.1).
    Don't call this "state of the art", for two reasons:
-   - beam 3 gives only 0.6% unique captions on test, mostly one template;
+   - with beam 3, fewer than 1% of test images get a caption of their own; most captions follow one template;
    - our references and text cleaning differ from theirs (see below).
-3. **Where our LSTM and GRU should land.** Published LSTM captioners score CIDEr 40–61 and BLEU-4 45–59.
-   If ours fall below the constant caption (CIDEr 37.7), something is wrong.
+3. **The decoding matters as much as the decoder.** With greedy decoding our three models score CIDEr 53–57,
+   inside the range of the published LSTMs.
 
 ## Why the numbers are only roughly comparable
 

@@ -41,8 +41,8 @@ training:
   label_smoothing: 0.1        # train towards "90% the right word": less overconfident
   scheduler: warmup           # rise linearly to lr over warmup_steps batches, then decay as 1/sqrt(step)
   warmup_steps: 800           # about one epoch of batches: big early steps on random attention weights can wreck it
-  early_stopping: 8           # stop after 8 epochs without a better `metric`. More than the RNNs' 4: the
-                              # Transformer's per-epoch CIDEr jumps up and down while its validation loss still falls
+  early_stopping: 8           # stop after 8 epochs without a better `metric`, the same for every decoder:
+                              # the per-epoch CIDEr jumps up and down while the validation loss still falls
                               # (with 4 it stopped at epoch 6 with CIDEr 0.51; with 8 it reached 0.61 at epoch 15)
   score_captions: true        # after each epoch, caption the validation images and score them (BLEU, ROUGE-L, CIDEr)
   metric: cider               # picks the best epoch. Not bleu4: one fixed generic sentence scores BLEU-4 0.57

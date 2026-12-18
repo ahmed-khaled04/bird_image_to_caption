@@ -38,7 +38,7 @@ training:
   scheduler: plateau          # none | plateau | cosine | warmup (src.training.caption_trainer.build_scheduler)
   lr_factor: 0.5              # plateau: halve the learning rate ...
   lr_patience: 1              # ... after 1 epoch without a lower validation loss
-  early_stopping: 4           # stop after 4 epochs without a better `metric`
+  early_stopping: 8           # stop after 8 epochs without a better `metric`
   score_captions: true        # after each epoch, caption the validation images and score them (BLEU, ROUGE-L, CIDEr)
   metric: cider               # picks the best epoch. Not bleu4: one fixed generic sentence scores BLEU-4 0.57
                               # on validation, far above real human captions (0.24); CIDEr ranks it below them

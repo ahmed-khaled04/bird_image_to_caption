@@ -43,11 +43,10 @@ class TransformerFactoryTests(unittest.TestCase):
         transformer, lstm = load("transformer"), load("lstm")
         for key in ["task", "encoder", "encoder_checkpoint", "data", "generation"]:
             self.assertEqual(transformer[key], lstm[key], key)
-        for key in ["epochs", "score_captions", "metric", "seed"]:
+        for key in ["epochs", "early_stopping", "score_captions", "metric", "seed"]:
             self.assertEqual(transformer["training"][key], lstm["training"][key], key)
         self.assertEqual((transformer["training"]["scheduler"], transformer["training"]["label_smoothing"]),
                          ("warmup", 0.1))
-        self.assertGreater(transformer["training"]["early_stopping"], lstm["training"]["early_stopping"])
 
 
 class TransformerTrainingRunTests(RunCaptionTrainingTests):
