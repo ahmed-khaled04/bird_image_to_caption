@@ -1,0 +1,56 @@
+\section{Introduction}
+\label{sec:introduction}
+
+\paragraph{The problem.} This project builds one system that goes from pixels to language in three steps,
+all on the same images of birds:
+\begin{enumerate}
+  \item \textbf{Classification} (Task 1): name the species in a photo, out of 200. Training this classifier
+        also trains the \emph{visual encoder}, the convolutional network that turns an image into feature
+        maps.
+  \item \textbf{Colorization} (Task 2): given only the grayscale version of a photo, rebuild its colours.
+        This is image-to-image generation: the output is a full RGB image.
+  \item \textbf{Captioning} (Task 3): write a sentence describing the bird, such as \emph{``this bird has a
+        red crown and black wings''}. This is image-to-text generation: the model writes the caption one
+        word at a time.
+\end{enumerate}
+The three tasks are linked by the encoder. It is trained once, for classification, and then reused unchanged
+as the backbone of the colorization and captioning models. A classifier only learns features that separate
+species, such as beak shape, wing bars and plumage colour. The project tests whether those same features are
+enough to put colour back into a gray image and to describe the bird in words.
+
+\paragraph{The dataset and why we chose it.} We use the course's default dataset, CUB-200-2011
+\citep{wah2011cub}, with the captions of \citet{reed2016learning}: 11{,}788 photos of 200 bird species
+(5{,}994 for training and 5{,}794 for testing), each with ten human-written captions. It suits the project
+for four reasons:
+\begin{itemize}
+  \item \textbf{It serves all three tasks.} Every image has a species label for classification, ten
+        captions for captioning, and is a colour photograph of good quality, so the grayscale/colour pairs
+        for colorization can be made from the images themselves.
+  \item \textbf{It is hard in a useful way.} It is a \emph{fine-grained} dataset: many species differ only by
+        small details (an eye ring, the colour of a wing bar), so a classifier must learn detailed features.
+        Those are exactly the details a good caption mentions.
+  \item \textbf{It fits our compute.} At about 1.1\,GB it can be trained on a free Colab or Kaggle T4 GPU
+        or on a laptop, and all of our runs were done that way.
+  \item \textbf{It is a standard benchmark.} Published classification and captioning results exist on the
+        same official test split, so we can compare our models with other work
+        (Section~\ref{sec:benchmarking}).
+\end{itemize}
+
+\paragraph{Our approach.} For Task 1 we trained a residual CNN from scratch as a baseline, then compared it
+with ImageNet-pretrained ResNet-18, ResNet-50 and EfficientNet-B0, each either frozen or fine-tuned. We
+tuned the best one with both grid search and random search and explained its predictions with Grad-CAM. The
+selected encoder, a fine-tuned EfficientNet-B0, was then frozen. For Task 2 it feeds a U-Net decoder that
+predicts the RGB image from its grayscale input. For Task 3 its last feature map, read as 49 image regions,
+feeds three caption decoders that we compared under the same conditions: an LSTM, a GRU and a Transformer.
+The final models score 78.24\% test accuracy (classification), 24.14\,dB PSNR (colorization) and a CIDEr-D
+of 0.779 (captioning). All code is pure Python with one command-line interface for training and inference
+on every task, and every run is tracked in TensorBoard.
+
+\paragraph{Structure of the report.} Section~\ref{sec:data} analyses and cleans the data.
+Section~\ref{sec:models} describes every architecture with its equations. Sections~\ref{sec:experiments}
+to~\ref{sec:tracking} cover the experiments, the hyperparameter tuning and the experiment tracking.
+Section~\ref{sec:evaluation} defines the metrics and interprets our scores, Section~\ref{sec:gradcam}
+explains the classifier with Grad-CAM, and Section~\ref{sec:benchmarking} compares our results with
+published ones. Section~\ref{sec:final-selection} justifies the final model of each task,
+Section~\ref{sec:failures} discusses what did not work, and Section~\ref{sec:contributions} lists each team
+member's contributions.

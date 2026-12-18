@@ -1,0 +1,68 @@
+\section{Experiment tracking}
+\label{sec:tracking}
+
+We track experiments with TensorBoard \citep{abadi2016tensorflow}, through PyTorch's
+\texttt{SummaryWriter}. The logging code is in \texttt{src/training/tracking.py} and
+\texttt{src/training/colorization\_tracking.py}. Every
+training command of the CLI logs to it automatically; nothing has to be switched on. Each run gets its own
+folder, named after the run with a timestamp and a unique id, so two runs with the same settings never
+overwrite each other. The dashboard is started with
+\begin{center}\texttt{tensorboard -{}-logdir outputs/tensorboard}\end{center}
+
+\paragraph{What is logged.} Table~\ref{tab:tracking} lists what each task records. All three log the full
+run configuration as text, curves after every epoch, the learning rate and the epoch time, the best epoch,
+and a reference to the saved checkpoint. Curves are written after every epoch, so a run can be watched while
+it trains, and an interrupted run keeps its completed epochs.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{What each task logs to TensorBoard.}
+  \label{tab:tracking}
+  \begin{tabularx}{\linewidth}{lX}
+    \toprule
+    Task & Logged \\
+    \midrule
+    All tasks & Full configuration (text); hyperparameters in the HParams view; learning rate and seconds per
+                epoch; best epoch and its score; path of the best checkpoint. \\
+    Classification & Training and validation loss and accuracy, validation top-5 accuracy, class labels; the
+                test metrics when a run is evaluated on test; run status (completed, interrupted or failed). \\
+    Colorization & Training and validation L1 loss; the learning rate before and after each scheduler step;
+                paths of the best and latest checkpoints, and the run it resumed from. \\
+    Captioning & Training loss and cross-entropy, validation loss and perplexity, validation BLEU-1 to
+                BLEU-4, ROUGE-L and CIDEr-D; sample generated captions next to their references, as text,
+                every epoch; run status. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Checkpoints and records.} Weights are not copied into TensorBoard; the log stores the path of
+the checkpoint, and the checkpoint stores the run. Every run also writes a record next to its weights:
+\begin{itemize}
+  \item classification: a JSON file per run in \texttt{outputs/tables/transfer\_runs/}, and one CSV row per
+        tuning trial, each with its \texttt{checkpoint\_path} and \texttt{tensorboard\_dir};
+  \item captioning: the checkpoint itself holds the configuration, the per-epoch history, the vocabulary
+        and the encoder checkpoint it was trained on, so a caption model can always be paired with its
+        encoder;
+  \item colorization: a \texttt{summary.json} with the resolved settings, the history and the SHA-256
+        fingerprints of the checkpoint, the encoder and the data splits.
+\end{itemize}
+This makes any run reproducible and explainable: from a TensorBoard run we can find its weights, its exact
+settings (and, for colorization, the code revision), and compare it with any other run in the HParams view.
+
+\paragraph{Runs from before tracking was added.} The first classification runs of Milestone 1 were trained
+before the TensorBoard logger existed and saved only JSON histories. The command
+\texttt{python -m src.cli tensorboard-import} converts those histories into TensorBoard logs, marked as
+historical imports, so all runs can be compared in one dashboard. It only imports what was recorded and does
+not invent missing values. A second command, \texttt{tracking-export}, reads the event files back, checks
+every curve against its source history and exports the plots and tables in
+\texttt{outputs/tracking\_evidence/} (Figure~\ref{fig:tracking}). This audit checked 9 runs: all curves,
+settings and best scores match their histories, but the original weights of 7 early runs were not kept
+(Section~\ref{sec:failures}).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{tracking_evidence/tracking_accuracy.png}
+  \caption{Training and validation accuracy of the classification runs, read back from the TensorBoard
+  event files by \texttt{tracking-export}.}
+  \label{fig:tracking}
+\end{figure}

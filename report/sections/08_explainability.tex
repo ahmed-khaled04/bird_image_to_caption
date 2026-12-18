@@ -1,0 +1,94 @@
+\section{Explainability with Grad-CAM}
+\label{sec:gradcam}
+
+Accuracy says how often a classifier is right, not \emph{why}. Grad-CAM \citep{selvaraju2017gradcam}
+shows which parts of an image a prediction relied on, so we can check whether the model looks at the bird or
+at the background (\texttt{src/evaluation/grad\_cam.py}, run with \texttt{python -m src.cli gradcam}).
+
+\paragraph{How it is computed.} Let $A^k\in\R^{h\times w}$ be the $k$-th channel of the encoder's last
+feature map ($7\times7$, with 1280 channels for EfficientNet-B0 and 512 for the scratch CNN), and $z_c$ the
+logit of class $c$, the predicted species. Grad-CAM weights each channel by how much increasing it would
+raise $z_c$, averaged over the map:
+\begin{equation}
+  \alpha_k^c = \frac{1}{hw}\sum_{i=1}^{h}\sum_{j=1}^{w}\frac{\partial z_c}{\partial A^k_{ij}},
+  \qquad
+  L^c = \relu\Big(\sum_{k}\alpha_k^c\,A^k\Big)\in\R^{h\times w}.
+\end{equation}
+The ReLU keeps only the regions that speak \emph{for} class $c$. $L^c$ is upsampled to $224\times224$,
+divided by its maximum and drawn over the image: red regions pushed the prediction towards $c$, blue ones
+did not. We differentiate the logit rather than the probability, because the softmax couples all 200
+classes. Since the map is $7\times7$, every heatmap cell covers $32\times32$ pixels, so Grad-CAM locates
+regions, not fine details. The model is run in evaluation mode and its weights are not changed.
+
+\paragraph{Which images.} The tool scans the validation images in order and keeps the first three correct
+and the first three wrong predictions of each model, so the examples are not chosen by hand. We ran it on the
+final classifier (EfficientNet-B0, 80.96\% validation accuracy) and on a scratch CNN rerun (31.5\%); several
+images are the same for both models, which allows a direct comparison
+(Figures~\ref{fig:gradcam-final} and~\ref{fig:gradcam-scratch}).
+
+\begin{figure}[!htbp]
+  \centering
+  \newcommand{\gc}[1]{\includegraphics[width=0.49\linewidth]{final_test/gradcam/efficientnet_b0_efficientnet_b0_tuned_20_20261101T171838097211Z_447a2e7fc69a4f978c0f84a57505b2f3_best/#1}}
+  \gc{correct_00002.png}\hfill\gc{correct_00003.png}\\[4pt]
+  \gc{wrong_00001.png}\hfill\gc{wrong_00006.png}\\[4pt]
+  \gc{wrong_00007.png}
+  \caption{Grad-CAM of the final classifier. Top: correct (Crested Auklet, Grasshopper Sparrow). Middle and
+  bottom: wrong (Horned Grebe predicted as Western Grebe, Black-capped Vireo as Bewick's Wren, Cliff Swallow
+  as Bank Swallow).}
+  \label{fig:gradcam-final}
+\end{figure}
+
+\paragraph{Correct predictions of the final classifier.} The heatmaps fall on the bird and on the parts that
+identify it. For the Crested Auklet (98.2\% confidence) the strongest region is the head and neck, with the
+orange bill and the crest, the features that give the species its name. For the Grasshopper Sparrow (96.7\%)
+it is the streaked back and wing, and for the Spotted Catbird (96.9\%) the spotted breast. The background,
+perches and fences stay blue.
+
+\paragraph{Wrong predictions of the final classifier.} The three errors fail in different ways:
+\begin{itemize}
+  \item \textbf{Right part, look-alike species.} The Horned Grebe predicted as a Western Grebe (83.7\%)
+        is focused on the bird's long neck. In winter plumage these grebes are mostly black and white with
+        a long neck, so the model looked at the right place and confused two similar species. This is the
+        same kind of error as the tern, crow and gull pairs of Section~\ref{sec:evaluation}.
+  \item \textbf{Partly the bird, partly the background.} For the Black-capped Vireo predicted as a
+        Bewick's Wren (47.7\%) the strongest region is the head, but the sky and branches at the top of the
+        image also light up, and the confidence is low.
+  \item \textbf{The background instead of the bird.} For the Cliff Swallow predicted as a Bank Swallow
+        (23.3\%) the bird sits small at the edge of the frame, and the heatmap is mostly on the blurred
+        background and the top of the image, while the bird itself stays blue. The model had little bird to
+        look at, guessed a related species, and its low confidence shows it.
+\end{itemize}
+In our examples the wrong predictions have much lower confidence than the correct ones (23--84\% against
+97--98\%), and the least confident errors are the ones that rely on the background.
+
+\begin{figure}[!htbp]
+  \centering
+  \newcommand{\gs}[1]{\includegraphics[width=0.49\linewidth]{my_gradcam/scratch_scratch_20261031T154728232806Z_855324b0da32471da0b535be9d043dba_best/#1}}
+  \gs{correct_00000.png}\hfill\gs{correct_00007.png}\\[4pt]
+  \gs{wrong_00001.png}\hfill\gs{wrong_00004.png}
+  \caption{Grad-CAM of the scratch CNN. Top: correct (Spotted Catbird, Cliff Swallow). Bottom: wrong (Horned
+  Grebe predicted as Eared Grebe, Rusty Blackbird predicted as Gadwall).}
+  \label{fig:gradcam-scratch}
+\end{figure}
+
+\paragraph{The scratch CNN.} The scratch model is right far less often, and its heatmaps show why:
+\begin{itemize}
+  \item \textbf{Right for the wrong reason.} It classifies the same Spotted Catbird correctly, but with
+        only 17.7\% confidence and with the heatmap on the dark corners of the image, not on the bird. A
+        correct answer does not mean the model has learned the species.
+  \item \textbf{Background as evidence.} The Rusty Blackbird is predicted as a Gadwall, a duck, from the
+        muddy ground at the bottom of the photo: wet ground suggests a water bird. The Horned Grebe is
+        predicted as an Eared Grebe from the water behind its neck.
+  \item \textbf{Very low confidence.} Its predictions have 4--41\% confidence, against 23--98\% for the final
+        model, so even when it is right it is close to guessing.
+\end{itemize}
+The scratch model is not always worse: it gets the Cliff Swallow right (7.0\% confidence) with the heatmap on
+the bird's head, the image where the final model looked at the background. But overall the pretrained model
+looks at the bird and its identifying parts far more consistently, which matches the 50-point accuracy gap
+between the two (Section~\ref{sec:experiments}).
+
+\paragraph{Limits of this analysis.} Six examples per model show typical behaviour; they do not measure how
+often a model relies on the background. Grad-CAM is also coarse ($7\times7$) and explains one class at a
+time, so it can show that the model looked at the head, but not whether it used the crest, the eye or the
+bill. Measuring how much of each heatmap falls inside the bird's bounding box, which the original CUB release
+provides, would turn this into a number.

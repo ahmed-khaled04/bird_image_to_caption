@@ -1,0 +1,59 @@
+\section{Team contributions}
+\label{sec:contributions}
+
+Table~\ref{tab:contrib} lists how the team divided the work of both milestones. The tasks of each milestone
+were split among all five members; work shared between members is listed under each of them. The author of
+every commit is recorded in the Git history, and the task records are in \texttt{MILESTONE\_1\_CHECKLIST.md}
+and \texttt{docs/}.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Contributions of each team member, from the commit history.}
+  \label{tab:contrib}
+  \small
+  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    Member & Milestone 1: data and classification & Milestone 2: colorization and captioning \\
+    \midrule
+    Ahmed Khaled
+      & Caption analysis and cleaning; stratified train/validation split; image transforms and
+        augmentation; the scratch CNN encoder and classifier.
+      & Caption vocabulary, datasets and dataloaders; LSTM and GRU decoders with greedy and beam search;
+        attention LSTM and GRU decoders; training of the attention GRU; this report. \\
+    \addlinespace
+    Mohamed Dahy
+      & Dataset loading; image, class and caption EDA; duplicate removal; pretrained ResNet and
+        EfficientNet encoders with frozen and fine-tuned modes; grid and random search and the tuned
+        retraining; final model selection, test run and its Grad-CAM.
+      & Caption metrics (BLEU, ROUGE-L, CIDEr-D); caption baselines and published scores; caption
+        example figures; the decoder comparison and the choice of the GRU; the unified
+        \texttt{train}/\texttt{predict} command line. \\
+    \addlinespace
+    Saifeldin Tamer Mohamed Elsayes
+      & Shared training loop with best-epoch selection; the scratch and six transfer runs; classification
+        metrics and confusion reports; 20-epoch, cosine-schedule and Colab reruns.
+      & Caption trainer (training step, fit loop with learning-rate schedule, checkpoints, TensorBoard
+        logging, validation scoring); cached encoder features; Transformer decoder with beam search and its
+        training. \\
+    \addlinespace
+    Yousef Sameh
+      & Grad-CAM with example selection and galleries; checkpoint saving and loading; TensorBoard tracking,
+        historical import and the tracking audit; single-image prediction; README and reproducibility
+        guide.
+      & Colorization data (paired grayscale/RGB dataset, synchronized transforms); encoder integration
+        and freezing; training loop, losses, optimizer and scheduler; checkpoints and resuming;
+        TensorBoard logging; the 30-epoch production run. \\
+    \addlinespace
+    Yousif Hisham
+      & Image and class EDA and its figures (with Mohamed Dahy); test-set evaluation and confusion analysis
+        of the classifiers (with Saifeldin Tamer); analysis of the grid and random search results.
+      & U-Net decoder and the complete colorization model; production configuration; PSNR and MAE
+        evaluation, comparison figures and failure analysis; the \texttt{evaluate -{}-task colorization}
+        command. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+By number of commits without merges, the history counts 53 for Yousef Sameh, 28 for Saifeldin Tamer, 26 for
+Ahmed Khaled, 22 for Mohamed Dahy and 7 for Yousif Hisham. Commit counts depend on how finely each member
+splits their work, so they measure activity, not the size of a contribution.

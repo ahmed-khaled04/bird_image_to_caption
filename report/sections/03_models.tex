@@ -1,0 +1,250 @@
+\section{Models}
+\label{sec:models}
+
+All three tasks share one visual encoder (Figure~\ref{fig:overview}). Every encoder in the code returns the
+same thing: a list of five feature maps, finest first, at strides 2, 4, 8, 16 and 32. For a
+$224\times224$ input these maps are 112, 56, 28, 14 and 7 pixels per side. The classifier reads only the
+last map, the colorization U-Net reads all five as skip connections, and the caption decoders read the last
+map as a grid of $7\times7=49$ image regions. Because each head only depends on this interface
+(\texttt{out\_channels} and \texttt{strides}), an encoder can be swapped without changing any training loop.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum height=9mm, font=\small},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+  \node[box, fill=gray!10] (img) {image\\$224\times224$};
+  \node[box, fill=blue!10, right=8mm of img] (enc) {EfficientNet-B0 encoder\\(Milestone 1, fine-tuned)\\maps $F_1,\dots,F_5$};
+  \node[box, fill=green!10, right=30mm of enc, yshift=15mm] (cls) {GAP + linear\\200 species};
+  \node[box, fill=orange!12, right=30mm of enc] (col) {U-Net decoder\\RGB image};
+  \node[box, fill=purple!10, right=30mm of enc, yshift=-15mm] (cap) {GRU / LSTM / Transformer\\caption};
+  \draw[arr] (img) -- (enc);
+  % labels sit above each arrow, past the point where the three arrows fan out, so they never touch a line
+  \draw[arr] (enc.east) -- node[pos=0.62, above left=-1pt, font=\scriptsize] {$F_5$} (cls.west);
+  \draw[arr] (enc.east) -- node[pos=0.55, above, font=\scriptsize] {$F_1,\dots,F_5$} (col.west);
+  \draw[arr] (enc.east) -- node[pos=0.62, below left=-1pt, font=\scriptsize, align=right] {$F_5$ as\\49 regions} (cap.west);
+\end{tikzpicture}
+\caption{One encoder, three tasks. Colorization and captioning keep the encoder frozen.}
+\label{fig:overview}
+\end{figure}
+
+\noindent\textbf{Notation.} $*$ is convolution, $\odot$ is element-wise multiplication, $\sigma$ is the
+logistic sigmoid, $[\,a\,;\,b\,]$ is concatenation, $\BN$ and $\LN$ are batch and layer normalization, and
+$\GAP$ is global average pooling over height and width.
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Task 1: classification encoders}
+\label{sec:models-cls}
+
+\paragraph{Scratch CNN (\texttt{src/models/encoder.py}).}
+A stem and four residual stages \citep{he2016resnet}. The stem is a $3\times3$ convolution with stride 2,
+then batch normalization and ReLU, giving 32 channels at stride 2. Each stage is one residual block with
+stride 2, doubling the channels: 64, 128, 256 and 512. A residual block computes
+\begin{equation}
+  \mathbf{y} = \relu\!\Big(\BN\big(W_2 * \relu(\BN(W_1 * \mathbf{x}))\big) + S(\mathbf{x})\Big),
+\end{equation}
+where $W_1$ ($3\times3$, stride 2) and $W_2$ ($3\times3$, stride 1) are the two convolutions and the
+shortcut $S$ is the identity when the shape is unchanged, otherwise a $1\times1$ convolution with stride 2
+followed by batch normalization. Convolutions use He (Kaiming) initialization
+\citep{he2015delving}, and the scale $\gamma$ of the last batch normalization in every block starts at 0,
+so each block begins as its shortcut alone and training starts from a shallow, easy network. The scratch
+classifier has 4.98\,M weights.
+
+\paragraph{Pretrained encoders (\texttt{src/models/pretrained.py}).}
+ResNet-18, ResNet-50 \citep{he2016resnet} and EfficientNet-B0 \citep{tan2019efficientnet}, with ImageNet
+weights from torchvision. Each network is cut into the same five stages. EfficientNet-B0 is built from
+MBConv blocks \citep{sandler2018mobilenetv2}: a $1\times1$ expansion, a depthwise convolution, a
+squeeze-and-excitation gate \citep{hu2018squeeze} and a $1\times1$ projection, with SiLU activations
+$\phi(x)=x\,\sigma(x)$:
+\begin{align}
+  \mathbf{u} &= \phi\big(\BN(W_{\text{dw}} \circledast \phi(\BN(W_{\text{exp}} * \mathbf{x})))\big), \\
+  \mathbf{s} &= \sigma\big(W_b\,\phi(W_a\,\GAP(\mathbf{u}))\big), \qquad
+  \mathbf{y} = \BN\big(W_{\text{proj}} * (\mathbf{s} \odot \mathbf{u})\big) + \mathbf{x},
+\end{align}
+where $\circledast$ is depthwise convolution and the residual $+\mathbf{x}$ is used when input and output
+shapes match. Its last map has 1280 channels; the five stages output 16, 24, 40, 112 and 1280 channels.
+
+\paragraph{Frozen versus fine-tuned.} With a \emph{frozen} encoder only the classification head learns:
+encoder weights get no gradient and the encoder stays in evaluation mode, so batch normalization keeps its
+ImageNet running statistics. With \emph{fine-tuning} all weights learn, at a 10 times smaller learning rate
+($10^{-4}$ instead of $10^{-3}$) so the first updates do not erase the pretrained features.
+
+\paragraph{Classification head (\texttt{src/models/classifier.py}).}
+For the last feature map $F_5\in\R^{C\times7\times7}$,
+\begin{equation}
+  \mathbf{z} = W\,\mathrm{Dropout}_{p}\big(\GAP(F_5)\big) + \mathbf{b}\in\R^{200},\qquad
+  \hat{p}(k\mid\mathbf{x}) = \softmax(\mathbf{z})_k = \frac{e^{z_k}}{\sum_{j=1}^{200} e^{z_j}},
+\end{equation}
+with $p=0.3$ by default. The model is trained with the cross-entropy loss over a batch of $B$ images,
+\begin{equation}
+  \mathcal{L}_{\text{cls}} = -\frac{1}{B}\sum_{n=1}^{B} \log \hat{p}(y_n \mid \mathbf{x}_n),
+\end{equation}
+using AdamW \citep{loshchilov2019adamw}, which applies weight decay $\lambda$ to the weights directly instead
+of adding it to the gradient that Adam rescales:
+\begin{equation}
+  \theta_t = \theta_{t-1} - \eta\left(\frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{v}}_t}+\epsilon}
+             + \lambda\,\theta_{t-1}\right),
+\end{equation}
+where $\hat{\mathbf{m}}_t$ and $\hat{\mathbf{v}}_t$ are the bias-corrected running means of the gradient
+and of its square.
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Task 2: colorization U-Net}
+\label{sec:models-col}
+
+\paragraph{Input and target.} Each RGB image $\mathbf{y}\in[0,1]^{3\times H\times W}$ gives its own input:
+the PIL grayscale conversion (ITU-R 601 luma)
+\begin{equation}
+  x = 0.299\,R + 0.587\,G + 0.114\,B, \qquad x\in[0,1]^{1\times H\times W}.
+\end{equation}
+The encoder was trained on normalized RGB, so the gray channel is repeated three times and normalized with
+the ImageNet mean $\bm{\mu}$ and standard deviation $\bm{s}$:
+$\tilde{\mathbf{x}} = (\,[x;x;x] - \bm{\mu}\,)\,/\,\bm{s}$.
+
+\paragraph{Encoder (\texttt{src/models/colorization\_encoder.py}).} The fine-tuned Milestone 1 EfficientNet-B0
+(\texttt{efficientnet\_b0\_tuned\_20}), frozen, gives the five maps
+$F_1,\dots,F_5 = E(\tilde{\mathbf{x}})$ with 16, 24, 40, 112 and 1280 channels.
+
+\paragraph{Decoder (\texttt{src/models/colorization\_decoder.py}).} A U-Net decoder \citep{ronneberger2015unet}
+trained from scratch. Starting from the coarsest map, each step upsamples bilinearly to the size of the
+next finer map, concatenates that map as a skip connection, and applies a block of two
+$3\times3$ convolution--batch-norm--ReLU layers:
+\begin{align}
+  \mathbf{d}_5 &= F_5, \qquad
+  \mathbf{d}_k = \mathrm{Block}_k\big([\,\mathrm{Up}(\mathbf{d}_{k+1}) \,;\, F_k\,]\big), \quad k=4,3,2,1,\\
+  \hat{\mathbf{y}} &= \sigma\Big(W_{1\times1} * \mathrm{Block}_{\text{out}}\big(\mathrm{Up}_{H\times W}(\mathbf{d}_1)\big)\Big)
+  \in[0,1]^{3\times H\times W},
+\end{align}
+with 256, 128, 64 and 32 channels in $\mathrm{Block}_4,\dots,\mathrm{Block}_1$ and 16 in
+$\mathrm{Block}_{\text{out}}$. The skip connections carry the fine edges of the input to the output, so
+the decoder mostly has to decide colors, not shapes. The sigmoid keeps every output in the valid RGB range.
+
+\paragraph{Loss.} The mean absolute (L1) error over all pixels and channels,
+\begin{equation}
+  \mathcal{L}_{\text{col}} = \frac{1}{3HW}\sum_{c=1}^{3}\sum_{i=1}^{H}\sum_{j=1}^{W}
+  \big|\hat{y}_{cij} - y_{cij}\big|,
+\end{equation}
+was chosen over the squared error because it penalizes large errors less, so it is less dominated by a few
+strongly colored pixels. Only the decoder is trained, with AdamW (learning rate $10^{-3}$, weight decay
+$10^{-4}$), halving the learning rate after 3 epochs without a lower validation loss.
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Task 3: caption decoders}
+\label{sec:models-cap}
+
+\paragraph{Image features (\texttt{src/models/caption\_encoder.py}).} The same frozen EfficientNet-B0. Its
+last map $F_5\in\R^{1280\times7\times7}$ is read row by row as $N=49$ region vectors
+\begin{equation}
+  V = [\mathbf{v}_1,\dots,\mathbf{v}_{N}]^\top \in \R^{N\times D}, \qquad N=49,\; D=1280.
+\end{equation}
+These features are computed once per image and cached, since the encoder never changes.
+
+\paragraph{Words.} The vocabulary holds the 1{,}120 train words seen at least 5 times, plus
+\texttt{<pad>}, \texttt{<sos>}, \texttt{<eos>} and \texttt{<unk>} ($|\mathcal{V}|=1{,}124$). A caption
+$w_1,\dots,w_T$ (at most 32 words) is written as $w_0=\texttt{<sos>}$, the words, and
+$w_{T+1}=\texttt{<eos>}$. Every decoder defines the probability of a caption word by word,
+\begin{equation}
+  p(w_1,\dots,w_{T+1}\mid V) = \prod_{t=0}^{T} p(w_{t+1}\mid w_0,\dots,w_t,\,V),
+\end{equation}
+and writes captions \emph{autoregressively}: each chosen word is fed back in as the next input.
+
+\paragraph{Plain LSTM and GRU (\texttt{src/models/rnn\_decoder.py}).} The image enters once, as the
+starting memory. The mean region vector is projected to the hidden size $H=512$:
+\begin{equation}
+  \bar{\mathbf{v}} = \frac{1}{N}\sum_{i=1}^{N}\mathbf{v}_i, \qquad
+  \mathbf{h}_0 = \tanh(W_{\text{init}}\,\bar{\mathbf{v}} + \mathbf{b}_{\text{init}}).
+\end{equation}
+At step $t$ the input is the word vector $\mathbf{x}_t = \mathrm{Dropout}(\mathbf{E}[w_t])$, with
+embedding size 256. The LSTM \citep{hochreiter1997lstm} starts with an empty cell $\mathbf{c}_0=\mathbf{0}$
+and updates
+\begin{align}
+  \mathbf{i}_t &= \sigma(W_i\mathbf{x}_t + U_i\mathbf{h}_{t-1} + \mathbf{b}_i), &
+  \mathbf{f}_t &= \sigma(W_f\mathbf{x}_t + U_f\mathbf{h}_{t-1} + \mathbf{b}_f), \nonumber\\
+  \mathbf{o}_t &= \sigma(W_o\mathbf{x}_t + U_o\mathbf{h}_{t-1} + \mathbf{b}_o), &
+  \mathbf{g}_t &= \tanh(W_g\mathbf{x}_t + U_g\mathbf{h}_{t-1} + \mathbf{b}_g), \\
+  \mathbf{c}_t &= \mathbf{f}_t\odot\mathbf{c}_{t-1} + \mathbf{i}_t\odot\mathbf{g}_t, &
+  \mathbf{h}_t &= \mathbf{o}_t\odot\tanh(\mathbf{c}_t). \nonumber
+\end{align}
+The GRU \citep{cho2014gru} has no cell state and two gates instead of three, so fewer weights:
+\begin{align}
+  \mathbf{r}_t &= \sigma(W_r\mathbf{x}_t + U_r\mathbf{h}_{t-1} + \mathbf{b}_r), &
+  \mathbf{z}_t &= \sigma(W_z\mathbf{x}_t + U_z\mathbf{h}_{t-1} + \mathbf{b}_z), \nonumber\\
+  \mathbf{n}_t &= \tanh\big(W_n\mathbf{x}_t + \mathbf{r}_t\odot(U_n\mathbf{h}_{t-1} + \mathbf{b}_{hn}) + \mathbf{b}_n\big), &
+  \mathbf{h}_t &= (1-\mathbf{z}_t)\odot\mathbf{n}_t + \mathbf{z}_t\odot\mathbf{h}_{t-1}.
+\end{align}
+Both predict the next word from the hidden state:
+\begin{equation}
+  p(w_{t+1}\mid w_{\le t}, V) = \softmax\big(W_{\text{out}}\,\mathrm{Dropout}(\mathbf{h}_t) + \mathbf{b}_{\text{out}}\big).
+  \label{eq:rnn-output}
+\end{equation}
+
+\paragraph{Attention LSTM and GRU (\texttt{src/models/attention\_decoder.py}).} Following
+\emph{Show, Attend and Tell} \citep{xu2015show}, the decoder looks at the 49 regions again before every
+word. Additive attention \citep{bahdanau2015attention} scores each region against the previous memory,
+\begin{equation}
+  e_{t,i} = \mathbf{w}_a^\top \tanh\big(W_v\mathbf{v}_i + W_h\mathbf{h}_{t-1} + \mathbf{b}_a\big), \qquad
+  \alpha_{t,i} = \frac{\exp(e_{t,i})}{\sum_{j=1}^{N}\exp(e_{t,j})}, \qquad
+  \bm{\hat{v}}_t = \sum_{i=1}^{N}\alpha_{t,i}\,\mathbf{v}_i,
+\end{equation}
+with attention size 256. The context $\bm{\hat{v}}_t$ is the weighted average of the regions, and the cell
+reads it next to the word: $\mathbf{x}_t = [\,\mathrm{Dropout}(\mathbf{E}[w_t])\,;\,\bm{\hat{v}}_t\,]$.
+The cell update and the output are the same as above. A second loss term, the \emph{doubly stochastic
+attention} penalty, pushes the attention each region gets over the whole caption towards 1, so the decoder
+looks at every region instead of staring at one spot:
+\begin{equation}
+  \mathcal{L}_{\text{att}} = \lambda\sum_{i=1}^{N}\Big(1 - \sum_{t}\alpha_{t,i}\Big)^2, \qquad \lambda = 1,
+\end{equation}
+where the inner sum runs over the real words of the caption only.
+
+\paragraph{Transformer (\texttt{src/models/transformer\_decoder.py}).} A decoder-only Transformer
+\citep{vaswani2017attention} with $d=256$, 8 heads, 3 layers and a feed-forward width of 1024. The regions
+become a memory with a learned position per region, and the words get the fixed sinusoidal positions:
+\begin{align}
+  M &= \LN(W_m V + \mathbf{b}_m) + P_{\text{region}} \in\R^{N\times d}, \\
+  X^{(0)}_t &= \sqrt{d}\;\mathbf{E}[w_t] + \mathrm{PE}_t, \qquad
+  \mathrm{PE}_{t,2k} = \sin\!\big(t/10000^{2k/d}\big), \quad
+  \mathrm{PE}_{t,2k+1} = \cos\!\big(t/10000^{2k/d}\big).
+\end{align}
+Each head computes scaled dot-product attention,
+\begin{equation}
+  \mathrm{Attn}(Q,K,V) = \softmax\!\Big(\frac{QK^\top}{\sqrt{d_k}} + A\Big)V, \qquad d_k = d/8 = 32,
+\end{equation}
+where the causal mask $A$ is $-\infty$ above the diagonal in self-attention, so word $t$ never sees later
+words, and 0 in cross-attention. Each layer uses pre-layer normalization:
+\begin{align}
+  X' &= X + \mathrm{MHA}_{\text{self}}\big(\LN(X)\big), \nonumber\\
+  X'' &= X' + \mathrm{MHA}_{\text{cross}}\big(\LN(X'),\, M\big), \\
+  X^{(\ell+1)} &= X'' + W_2\,\mathrm{GELU}\big(W_1\,\LN(X'') + \mathbf{b}_1\big) + \mathbf{b}_2. \nonumber
+\end{align}
+The output layer shares its weights with the word embedding (weight tying),
+$p(w_{t+1}\mid w_{\le t},V)=\softmax\big(\mathbf{E}\,\LN(X^{(3)}_t) + \mathbf{b}\big)$, which removes about
+0.3\,M weights; that matters with only about 5{,}000 training images.
+
+\paragraph{Training objective.} All decoders are trained with teacher forcing: the true previous word is
+the input at every step, and the loss is the cross-entropy of the next word, averaged over the real
+(non-padding) target words of the batch:
+\begin{equation}
+  \mathcal{L}_{\text{cap}} = -\frac{1}{\sum_n (T_n+1)}\sum_{n}\sum_{t=0}^{T_n}
+  \sum_{k\in\mathcal{V}} q_{n,t}(k)\,\log p(k\mid w^{(n)}_{\le t}, V_n)
+  \;+\; \mathcal{L}_{\text{att}},
+\end{equation}
+where $\mathcal{L}_{\text{att}}$ is used by the attention decoders only. The target $q$ is the one-hot next
+word for the RNNs; the Transformer uses label smoothing \citep{szegedy2016rethinking} with
+$\varepsilon=0.1$, $q(k)=(1-\varepsilon)\,\mathbb{1}[k=w_{t+1}]+\varepsilon/|\mathcal{V}|$. The RNNs use
+Adam at $4\times10^{-4}$ with gradient-norm clipping at 5, halving the learning rate when the validation
+loss stops falling. The Transformer uses AdamW with a warm-up schedule: at batch $s$ the learning rate is
+\begin{equation}
+  \eta_s = \eta_{\max}\cdot\min\!\Big(\frac{s}{s_w},\; \sqrt{\frac{s_w}{s}}\Big), \qquad
+  \eta_{\max}=5\times10^{-4},\; s_w = 800,
+\end{equation}
+rising linearly for about one epoch and then decaying as $1/\sqrt{s}$, because large early steps on
+randomly initialized attention weights can derail training.
+
+\paragraph{Decoding.} \emph{Greedy} decoding picks
+$w_{t+1}=\arg\max_k p(k\mid w_{\le t},V)$ at every step. \emph{Beam search} keeps the $K=3$ best partial
+captions; a finished caption is ranked by its log-probability per word,
+\begin{equation}
+  \mathrm{score}(w_{1:L}) = \frac{1}{L}\sum_{t=0}^{L-1}\log p(w_{t+1}\mid w_{\le t}, V),
+\end{equation}
+since without dividing by the length $L$ every extra word lowers the score and short captions would win.
+Generation stops at \texttt{<eos>} or after 33 tokens.

@@ -1,0 +1,105 @@
+\section{Hyperparameter tuning}
+\label{sec:tuning}
+
+Tuning is required for Milestone 1, so we tuned the classifier. The code is in \texttt{src/tuning.py} and
+\texttt{src/training/search.py}, and the search spaces in \texttt{configs/tuning.yaml}. Each trial of 5 epochs takes about 5
+minutes on a T4, so tuning all seven setups would have taken more than 14 hours. We therefore tuned only the
+best one, fine-tuned EfficientNet-B0.
+
+\paragraph{Search space.} Three hyperparameters that control how fast the model learns and how strongly it
+is regularized:
+\begin{itemize}
+  \item \textbf{learning rate} $\eta$, from $3\times10^{-5}$ to $3\times10^{-4}$;
+  \item \textbf{weight decay} $\lambda$, from $10^{-4}$ to $10^{-2}$;
+  \item \textbf{dropout} $p$ before the classification layer, from 0.2 to 0.5.
+\end{itemize}
+Everything else is fixed (AdamW, batch size 32, seed 42), and each trial trains for 5 epochs: enough to rank
+settings, not to converge. A trial is scored by its best validation accuracy.
+
+\paragraph{Grid search} tries every combination of fixed values: $\eta\in\{3\times10^{-5},10^{-4},
+3\times10^{-4}\}$, $\lambda\in\{10^{-4},10^{-2}\}$ and $p\in\{0.2,0.5\}$, so $3\times2\times2=12$ trials.
+
+\paragraph{Random search} \citep{bergstra2012random} draws 12 trials, the same budget, from continuous
+ranges: $\eta$ and $\lambda$ log-uniformly (each power of ten is equally likely, the natural scale for
+rates) and $p$ uniformly:
+\begin{equation}
+  \log_{10}\eta \sim \mathcal{U}\big(\log_{10}3\times10^{-5},\, \log_{10}3\times10^{-4}\big), \quad
+  \log_{10}\lambda \sim \mathcal{U}(-4,\,-2), \quad
+  p \sim \mathcal{U}(0.2,\,0.5).
+\end{equation}
+With the same number of trials, random search tests 12 different values of every hyperparameter where the
+grid tests only 3, 2 and 2. This helps when only some hyperparameters matter.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Grid search against random search, 12 trials of 5 epochs each
+  (\texttt{outputs/tables/tuning\_efficientnet\_b0\_comparison.csv}).}
+  \label{tab:tuning}
+  \begin{tabular}{lrr}
+    \toprule
+    & Grid search & Random search \\
+    \midrule
+    Trials & 12 & 12 \\
+    Distinct values tried ($\eta$ / $\lambda$ / $p$) & 3 / 2 / 2 & 12 / 12 / 12 \\
+    Best validation accuracy & 75.84\% & \textbf{77.06\%} \\
+    Found at trial & 9 & 11 \\
+    Minutes until the best trial & 43.1 & 52.8 \\
+    Total minutes & 57.6 & 57.5 \\
+    Best $\eta$ & $3\times10^{-4}$ & $1.92\times10^{-4}$ \\
+    Best $\lambda$ & $10^{-4}$ & $2.88\times10^{-3}$ \\
+    Best $p$ & 0.2 & 0.36 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{tuning_efficientnet_b0_best_so_far.png}\\[4pt]
+  \includegraphics[width=\linewidth]{tuning_efficientnet_b0_score_by_param.png}
+  \caption{Top: best validation accuracy found so far, by trial and by elapsed time. Bottom: validation
+  accuracy of every trial against each hyperparameter.}
+  \label{fig:tuning}
+\end{figure}
+
+\paragraph{Comparison of the two methods.} With the same budget and the same total time (about 58 minutes),
+random search found a better setting: 77.06\% against 75.84\%, 1.2 points higher (Table~\ref{tab:tuning},
+Figure~\ref{fig:tuning}). The trials show why:
+\begin{itemize}
+  \item \textbf{The learning rate matters most.} At $\eta=3\times10^{-5}$ every grid trial stays below 39\%,
+        at $10^{-4}$ they reach 67--70\%, and at $3\times10^{-4}$ 74--76\%: in 5 epochs a small learning rate
+        simply does not get far.
+  \item \textbf{Weight decay changed nothing.} Every pair of grid trials that differ only in weight decay
+        scored exactly the same. We checked that the value reaches the optimizer; the reason is that AdamW
+        shrinks each weight by $\eta\lambda$ per step, at most $3\times10^{-6}$, so over the 800 steps of a
+        trial the weights shrink by at most 0.24\%, too little to change any prediction.
+  \item \textbf{Lower dropout was better} in the grid (0.2 beats 0.5 at every learning rate), but random
+        search found its best trial at $p=0.36$, a value the grid never tries.
+\end{itemize}
+Since only one of the three hyperparameters really mattered within 5 epochs, the grid spent most of its
+budget repeating the same three learning rates, while random search tried twelve. This is the situation in
+which random search is expected to win \citep{bergstra2012random}.
+
+\paragraph{Did tuning help?} We retrained the best random-search setting
+($\eta=1.92\times10^{-4}$, $\lambda=2.88\times10^{-3}$, $p=0.36$) under the same conditions as the
+default run:
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Default against tuned settings for fine-tuned EfficientNet-B0 (best validation accuracy).}
+  \label{tab:tuned}
+  \begin{tabular}{lrr}
+    \toprule
+    Settings & 10 epochs & 20 epochs \\
+    \midrule
+    Default ($\eta=10^{-4}$, $\lambda=10^{-4}$, $p=0.3$) & \textbf{80.62\%} & 80.85\% \\
+    Tuned ($\eta=1.92\times10^{-4}$, $\lambda=2.88\times10^{-3}$, $p=0.36$) & 79.73\% & \textbf{80.96\%} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Tuning gave no clear gain. The tuned settings were 0.9 points worse at 10 epochs and only 0.1 points (one
+validation image) better at 20 epochs, both within the 1--2 point run-to-run variation we measured
+(Section~\ref{sec:experiments}). The 5-epoch trials favoured the settings that learn fastest, which is not
+the same as the settings that end best after 10 or 20 epochs. We still use the tuned 20-epoch model as the
+final classifier, since it has the highest validation accuracy, but we do not claim that tuning improved it.
+Hyperparameter tuning is optional in Milestone 2, and we did not tune the colorization or caption models.
