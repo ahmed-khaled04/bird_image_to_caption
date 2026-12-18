@@ -1,0 +1,87 @@
+% Final project report: From Pixels to Language (CSE485 / CSE488 Deep Learning).
+% Build from this folder with:  tectonic main.tex   (or: latexmk -pdf main.tex)
+% Sections follow Section 7 of the project brief, in the same order.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage{caption}
+\usepackage[section]{placeins}  % a figure never floats past the end of its section
+\usepackage[numbers]{natbib}
+\usepackage[hyphens]{url}
+\usepackage{hyperref}
+\emergencystretch=3em  % lets long file paths in \texttt wrap instead of running into the margin
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+
+% Figures are read straight from the repository's outputs/ folder, so the report always shows the saved results.
+% Every figure is capped at 80% of the page height (aspect ratio kept), so a tall grid never runs off the page.
+\setkeys{Gin}{height=0.8\textheight,keepaspectratio}
+\graphicspath{{../outputs/figures/}{../outputs/}}
+
+% Marks the parts still to be written; remove before submitting.
+\newcommand{\todo}[1]{\par\noindent\fcolorbox{orange!70!black}{orange!8}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\textbf{To write:} #1}}\par}
+
+% Notation used in every model section.
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\relu}{\operatorname{ReLU}}
+\newcommand{\BN}{\operatorname{BN}}
+\newcommand{\LN}{\operatorname{LN}}
+\newcommand{\softmax}{\operatorname{softmax}}
+\newcommand{\GAP}{\operatorname{GAP}}
+
+\title{\textbf{From Pixels to Language}\\[4pt]
+  \large Bird classification, image colorization and image captioning\\ with one shared visual encoder on CUB-200-2011}
+\author{CSE485 / CSE488 Deep Learning --- Final Project\\[6pt]
+  Ahmed Khaled \quad Mohamed Dahy \quad Saifeldin Tamer Mohamed Elsayes\\
+  Yousef Sameh \quad Yousif Hisham}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent We build an end-to-end multimodal deep learning system on CUB-200-2011, 11{,}788 photos of 200
+bird species with ten human-written captions each. One visual encoder is trained for species
+classification and then reused, frozen, for two generative tasks: colorizing grayscale photos and writing
+captions. For classification, a residual CNN trained from scratch reaches 30.5\% validation accuracy, while
+transfer learning from ImageNet raises it to 81.0\%. The selected model, a fine-tuned EfficientNet-B0 tuned
+with grid and random search, scores 78.24\% accuracy and 94.67\% top-5 accuracy on the test split, and
+Grad-CAM shows which parts of the image its predictions rely on. For colorization, a U-Net decoder on the
+frozen encoder reaches 24.14\,dB PSNR and an MAE of 0.047, beating the grayscale input on 70\% of test
+images, although its colours are muted. For captioning, we compare LSTM, GRU and Transformer decoders over
+the encoder's 49 image regions. The GRU with beam search scores a CIDEr-D of 0.779 and a BLEU-4 of 0.682,
+about twice a fixed-sentence baseline and comparable with published results. We show, however, that the
+template style of CUB captions inflates BLEU: a single fixed sentence outscores human captions on it, so
+CIDEr and simple baselines are needed to judge a captioner. All code runs from one command-line interface,
+and every experiment is tracked in TensorBoard.
+\end{abstract}
+\newpage
+\tableofcontents
+\newpage
+
+\input{sections/01_introduction}
+\input{sections/02_data}
+\input{sections/03_models}
+\input{sections/04_experiments}
+\input{sections/05_tuning}
+\input{sections/06_tracking}
+\input{sections/07_evaluation}
+\input{sections/08_explainability}
+\input{sections/09_benchmarking}
+\input{sections/10_final_selection}
+\input{sections/11_failures}
+\input{sections/12_contributions}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

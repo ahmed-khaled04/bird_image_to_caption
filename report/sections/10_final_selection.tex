@@ -1,0 +1,64 @@
+\section{Final model selection}
+\label{sec:final-selection}
+
+Every choice below was made on the validation split. The test split was used once per task, after the choice,
+to report the scores of Section~\ref{sec:evaluation}; no setting was changed after seeing a test score.
+Table~\ref{tab:final} summarizes the three final models.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{The final model of each task, the rule that chose it, and its scores.}
+  \label{tab:final}
+  \begin{tabularx}{\linewidth}{lXll}
+    \toprule
+    Task & Final model & Validation & Test \\
+    \midrule
+    Classification & EfficientNet-B0, fine-tuned, tuned settings, 20 epochs, best epoch 18
+                   & 80.96\% acc. & 78.24\% acc. \\
+    Colorization   & Frozen EfficientNet-B0 encoder, U-Net decoder, L1 loss, epoch 30
+                   & 24.30\,dB & 24.14\,dB \\
+    Captioning     & Frozen EfficientNet-B0 features, GRU decoder, beam search ($K=3$), best epoch 15
+                   & CIDEr-D 0.765 & CIDEr-D 0.779 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Classifier.} The selection rule was the highest validation accuracy over all runs. Fine-tuned
+EfficientNet-B0 won the architecture comparison (Table~\ref{tab:transfer}) and was then trained for 20 epochs
+with the settings found by random search, reaching 80.96\%. It is also the smallest of the pretrained
+encoders, which matters because the other two tasks run on top of it. The margin over the same model with
+default settings (80.85\%) is one validation image, so the tuned settings are not clearly better
+(Section~\ref{sec:tuning}); we kept the run the rule selected rather than pick by hand.
+
+\paragraph{Colorizer.} Only one configuration was trained, so the only choice was the epoch: the one with the
+lowest validation L1 loss, epoch 30, the last. That the best epoch is the last means the model might still
+improve with longer training. The encoder is the final classifier, frozen, so the colorizer reuses what was
+learned for species recognition without changing it.
+
+\paragraph{Captioner.} The selection rule was validation CIDEr-D with beam search, the way captions are
+produced at the end; we chose CIDEr-D over BLEU because it is the metric that the constant-sentence baseline
+inflates least (Section~\ref{sec:evaluation}). On that score the GRU with attention came first (0.775),
+then the plain GRU (0.765), the Transformer (0.748) and the LSTM (0.708).
+
+We nevertheless kept the plain GRU, and we state openly that this goes beyond the rule as first written: we
+added a tie-break for differences within noise. The reasons are:
+\begin{itemize}
+  \item \textbf{The lead is within noise.} The attention GRU leads by 0.010, less than the GRU's 0.017 lead
+        over the Transformer, whose bootstrap interval already includes zero. Each decoder was trained once,
+        and the attention GRU's greedy validation score moved by up to 0.08 between epochs, so 0.010 says
+        nothing about which decoder is better.
+  \item \textbf{Among tied models, the simplest one.} The GRU has 2.7M weights against 5.1M, trains about
+        four times faster per epoch, and generates faster, because it does not recompute attention over
+        the 49 regions at every word. Its captions are also slightly more varied (132 against about 100
+        different test sentences).
+  \item \textbf{The decision was already made and tested.} The GRU had been selected and evaluated before
+        the corrected attention run finished; replacing it by a model that is not measurably better would
+        only add risk.
+\end{itemize}
+The tie-break was decided after seeing the validation scores, so it is a judgement, not a pre-registered
+rule. None of the reasons uses the test scores. These happen to favour the GRU (0.779 against 0.769), but
+had they favoured the attention GRU, the same reasons would still apply.
+
+\paragraph{One encoder for everything.} The three final models share the same EfficientNet-B0 weights: the
+classifier's encoder is reused, frozen, by the colorizer and the captioner. One backbone therefore serves
+the whole system, and a better classifier would directly give the other two tasks better features.

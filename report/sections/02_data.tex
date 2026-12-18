@@ -1,0 +1,190 @@
+\section{Data}
+\label{sec:data}
+
+We use CUB-200-2011 \citep{wah2011cub} with the crowd-sourced captions of \citet{reed2016learning}, loaded
+from Hugging Face (\texttt{Multimodal-Fatima/CUB\_train} and \texttt{CUB\_test}). Each record has the
+image, its species label (200 classes), a \texttt{description} string holding ten captions, the file name
+and an id. Every statistic below is produced by the CLI (\texttt{python -m src.cli eda} and
+\texttt{clean}), and the figures are saved in \texttt{outputs/figures/}.
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Exploratory data analysis}
+
+\paragraph{Classes.} The official split has 5{,}994 train and 5{,}794 test images. The train split is
+almost perfectly balanced: 29 or 30 images for every species (mean 29.97). The test split is less even,
+from 11 images (Least Auklet) and 14 (Crested Auklet) up to 30 (mean 28.97), so we report macro-averaged
+metrics next to accuracy, which weight every species equally (Figure~\ref{fig:classes}).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.75\linewidth]{classes_distribution.png}
+  \caption{Images per species in the official train and test splits.}
+  \label{fig:classes}
+\end{figure}
+
+\paragraph{Images.} All 11{,}788 files decode; none is corrupted. Most are $500$ pixels on the longer
+side, with a median size of $500\times375$, but sizes range down to $121\times120$ and the aspect ratio
+varies (Figure~\ref{fig:sizes}). We therefore resize and crop every image to $224\times224$, the size the
+ImageNet-pretrained encoders were trained on. Eight images are stored as single-channel grayscale (mode
+\texttt{L}); they are converted to three channels for the classifier and captioner.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{images_sizes.png}
+  \caption{Image widths and heights. Most photos are $500$ pixels wide.}
+  \label{fig:sizes}
+\end{figure}
+
+\paragraph{Duplicates.} We hashed every image with perceptual and difference hashes
+(pHash, dHash), which stay the same under resizing and recompression, and inspected the pairs with a
+small Hamming distance. There are 13 near-duplicate pairs (Figure~\ref{fig:duplicates}): 3 inside train,
+5 inside test and \textbf{5 between train and test}. A train--test pair leaks test images into training and
+inflates test scores. One test pair even has two different labels (Chuck-will's-widow and Whip-poor-will): the same photo
+filed under two species, so one of the two test labels must be wrong. We removed the train-side copy of each train--test pair and one
+copy of each train--train pair: \textbf{8 train images}. The test set is left unchanged so that our
+results stay comparable with published ones.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[height=0.42\textheight,keepaspectratio]{images_duplicates.png}
+  \caption{Examples of near-duplicate pairs found by perceptual hashing.}
+  \label{fig:duplicates}
+\end{figure}
+
+\paragraph{Captions.} The \texttt{description} field is one string. Split on newlines, the train split
+gives 65{,}934 lines for 5{,}994 images: 11 per image, because every description ends with a newline and so
+leaves one empty line. Other findings on the train split:
+\begin{itemize}
+  \item \textbf{Formatting.} 46{,}492 of the 59{,}940 non-empty lines end with a period and others do not;
+        65 lines contain digits and 27 contain non-ASCII characters (broken encodings).
+  \item \textbf{Duplicates and junk.} 651 captions repeat another caption of the same image, and one line is
+        shorter than 3 words.
+  \item \textbf{Typos.} Spell-checking against a dictionary flags many words, but most are correct bird
+        terms: \emph{wingbars} (1{,}703 uses), \emph{eyering} (1{,}409), \emph{rectrices} (1{,}218),
+        \emph{superciliary} (789). We therefore did not auto-correct. We read the flagged list and built a
+        hand-made table of 89 real misspellings, such as \emph{retrices} (332 uses), \emph{supercillary},
+        \emph{balck} and \emph{brwon} (Figure~\ref{fig:typos}).
+  \item \textbf{Length.} Captions have a median of 14 words (mean 15.3); the 99th percentile is 32 words
+        and the longest has 66 (Figure~\ref{fig:caplen}).
+  \item \textbf{Vocabulary.} 4{,}045 distinct words before cleaning, 3{,}966 after. Most are rare: keeping
+        the words seen at least 5 times keeps 30\% of the vocabulary but covers 99.5\% of the train words,
+        and only 0.54\% of test words fall outside it (Figure~\ref{fig:vocab}).
+  \item \textbf{A strong template.} Many captions follow one pattern, \emph{``this bird has wings that are
+        \dots\ and has a \dots''}; 63\% of test images have at least one reference starting with
+        \emph{``this bird has wings that are''}. This matters for evaluating captions
+        (Section~\ref{sec:evaluation}).
+\end{itemize}
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}{0.49\linewidth}\centering
+    \includegraphics[width=\linewidth]{typos.png}
+    \caption{The most frequent misspellings fixed by the typo table.}
+    \label{fig:typos}
+  \end{minipage}\hfill
+  \begin{minipage}{0.49\linewidth}\centering
+    \includegraphics[width=\linewidth]{caption_length_before_after.png}
+    \caption{Caption length in words, before and after cleaning.}
+    \label{fig:caplen}
+  \end{minipage}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.6\linewidth]{captions_vocab_coverage.png}
+  \caption{Vocabulary size and test words not covered, as a function of the minimum word count.}
+  \label{fig:vocab}
+\end{figure}
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Cleaning and preprocessing}
+
+\paragraph{Captions (\texttt{src/data/caption\_cleaning.py}).} Each description is split on newlines and
+every caption is normalized in the same way:
+\begin{enumerate}
+  \item lowercase; hyphens become spaces; apostrophes are removed (\emph{bird's} $\to$ \emph{birds});
+  \item every other non-letter (punctuation, digits, broken characters) becomes a space, and repeated
+        spaces collapse to one;
+  \item split prefixes and suffixes are joined (\emph{multi colored} $\to$ \emph{multicolored},
+        \emph{white ish} $\to$ \emph{whiteish}) and contractions are expanded
+        (\emph{thats} $\to$ \emph{that is});
+  \item the 89 known misspellings are replaced by the table; real bird terms are left alone;
+  \item captions with fewer than 3 words are dropped, and so are repeats within the same image (keeping
+        the first copy).
+\end{enumerate}
+Table~\ref{tab:funnel} shows what each step removes. Every image keeps 7 to 10 captions; 5{,}401 of the
+5{,}994 train images keep all 10. After cleaning, a check confirms that no caption contains uppercase,
+punctuation, digits, double spaces or a known typo; otherwise nothing is saved.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Captions at each cleaning step (official splits, before the validation split).}
+  \label{tab:funnel}
+  \begin{tabular}{lrr}
+    \toprule
+    Step & Train & Test \\
+    \midrule
+    Lines after splitting on newlines & 65{,}934 & 63{,}734 \\
+    Non-empty & 59{,}940 & 57{,}940 \\
+    At least 3 words & 59{,}939 & 57{,}939 \\
+    Unique within the image (kept) & \textbf{59{,}288} & \textbf{57{,}255} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Splits.} After dropping the 8 duplicate images, 15\% of the train split is held out as a
+validation set, stratified by species (seed 42), so every species has 4 or 5 validation images. All model
+choices (best epoch, hyperparameters, final model) are made on validation; the test set is scored once at
+the end.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Final splits used by every task.}
+  \label{tab:splits}
+  \begin{tabular}{lrrr}
+    \toprule
+    & Train & Validation & Test \\
+    \midrule
+    Images & 5{,}088 & 898 & 5{,}794 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Images (\texttt{src/data/transforms.py}).} Grayscale files are converted to RGB, then images are
+normalized with the ImageNet mean and standard deviation, as the pretrained encoders expect. For evaluation
+the shorter side is resized to 256 and the central $224\times224$ crop is kept, the standard ImageNet
+protocol, which keeps the bird in frame without distorting its shape.
+
+\paragraph{Caption tokens (\texttt{src/data/vocabulary.py}).} The vocabulary is built on the train split
+only: the 1{,}120 words seen at least 5 times, plus \texttt{<pad>}, \texttt{<sos>}, \texttt{<eos>} and
+\texttt{<unk>}. Captions longer than 32 words (the 99th percentile) are cut, which keeps 99\% of them whole
+while keeping batches short.
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Augmentation}
+
+With about 25 training images per species, augmentation is the main defence against overfitting. Each
+choice is something that could happen to a real bird photograph (Figure~\ref{fig:augment}):
+\begin{itemize}
+  \item \textbf{Random rotation up to $15^\circ$}: a tilted camera.
+  \item \textbf{Random resized crop}, keeping 50--100\% of the area with aspect ratio $3/4$ to $4/3$:
+        different framing and distance. The default lower bound of torchvision (8\%) could crop a small bird
+        out of the image entirely.
+  \item \textbf{Horizontal flip}: a bird facing left or right is the same species.
+  \item \textbf{Mild colour jitter} (brightness, contrast and saturation $\pm20\%$, hue only $\pm0.02$):
+        different lighting. Hue is barely changed because plumage colour identifies the species.
+  \item \textbf{No vertical flip}: birds are never photographed upside down.
+\end{itemize}
+Augmentation is applied to the training images only; validation and test use the fixed resize and crop, so
+that scores are comparable between runs. The tasks use it differently. \emph{Colorization} uses only the
+geometric part (rotation, crop, flip), because colour jitter would change the target colours the model must
+learn. \emph{Captioning} uses none: a flip contradicts a caption that names a side, colour jitter
+contradicts its colour words, and without augmentation the frozen encoder's features can be computed once
+per image and cached.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{augmentation_examples.png}
+  \caption{Training augmentation: the original photo (left) and four random augmented versions of it.}
+  \label{fig:augment}
+\end{figure}

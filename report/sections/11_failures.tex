@@ -1,0 +1,99 @@
+\section{Failures and limitations}
+\label{sec:failures}
+
+This section collects what did not work, where the final models fail, and what limits the conclusions we
+can draw. For each, we say what we would try next.
+
+\subsection{Classification}
+
+\begin{itemize}
+  \item \textbf{The scratch CNN is weak.} It reached 30.5\% validation accuracy against 80.6\% for the
+        pretrained EfficientNet-B0, and its Grad-CAM maps often sit on the background
+        (Section~\ref{sec:gradcam}). With about 30 images per species, 5{,}088 training images are too few
+        to learn fine-grained features from nothing. Its best epoch was its last, so longer training would
+        help, but not enough to close a 50-point gap.
+  \item \textbf{Look-alike species.} Most test errors are between species that even birders confuse: terns,
+        crows, gulls and shrikes (Section~\ref{sec:evaluation}). California Gull has an F1 of 0.11. More
+        images of these species, higher resolution, or the part annotations that CUB provides could help.
+  \item \textbf{Validation overestimates test.} Test accuracy (78.24\%) is 2.7 points below the best
+        validation accuracy. The validation split has only 4--5 images per species (898 in total), and many
+        runs were compared on it, so the best of them is partly lucky.
+  \item \textbf{Tuning gave no clear gain.} Random search beat grid search, but the tuned settings were no
+        better than the defaults once trained for 20 epochs (Section~\ref{sec:tuning}). Weight decay had no
+        measurable effect in 5-epoch trials, so the searched range was too small to matter.
+\end{itemize}
+
+\subsection{Colorization}
+
+The colorizer beats leaving the image gray on 70\% of the test images, but Figure~\ref{fig:col-fail} shows the
+four ways it fails:
+\begin{itemize}
+  \item \textbf{Saturated colours are lost.} Red feeders and flowers, a pink Pine Grosbeak and iridescent
+        hummingbirds come out gray, olive or brown. On average the output has only 64\% of the original
+        colourfulness.
+  \item \textbf{Unusual backgrounds become common ones.} Orange water, a yellow studio backdrop or deep blue
+        sea become gray-blue or green: the grayscale input does not determine these colours, so the model
+        paints the most typical one.
+  \item \textbf{Patchy colour on flat areas.} Plain skies get blue and tan blotches, as if the decoder made
+        no single decision for a large region.
+  \item \textbf{Invented colour.} On the dullest quarter of the test images the model is 2.1\,dB
+        \emph{worse} than gray, for example by painting a gray sky blue.
+\end{itemize}
+The muted colours are what an L1 loss rewards when several colours are plausible: a middle value costs less
+than a wrong vivid one. We did not run an experiment that isolates this cause. Next we would predict only the
+two colour channels in Lab space and keep the input's lightness, treat colour as classification over colour
+bins with rare colours weighted up, or add a perceptual or adversarial loss. Only one configuration was
+trained: fine-tuning the encoder and the squared-error loss are implemented but were never compared.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.49\linewidth]{colorization/test_worst.png}\hfill
+  \includegraphics[width=0.49\linewidth]{colorization/test_washed_out.png}
+  \caption{Colorization failures. Left: the test images with the lowest PSNR. Right: vivid originals whose
+  output lost the most colour. Each row shows the grayscale input, the output and the original.}
+  \label{fig:col-fail}
+\end{figure}
+
+\subsection{Captioning}
+
+\begin{itemize}
+  \item \textbf{Template captions.} With beam search the GRU writes only 132 different sentences for the
+        5{,}794 test images, nearly all of the form ``this bird has wings that are \dots{} and has a
+        \dots''. Beam search favours the safest, most common phrasing. The metrics reward this template,
+        so the scores overstate how much each caption says about its own bird.
+  \item \textbf{Wrong details.} The captions name the most likely colour and part, not always the right
+        one. In Figure~\ref{fig:cap-fail} a hummingbird with a pink throat gets ``a red belly'' and a gray
+        shearwater with a long hooked bill gets ``black wings and a thick bill''.
+  \item \textbf{An empty caption.} For test image 4678, a small bird half-hidden in pine branches, beam search returned an empty caption, most likely because the end token was chosen at the first step. A minimum caption length
+        during search would prevent this.
+  \item \textbf{Attention brought no measurable gain.} The attention GRU, our most complex RNN decoder, tied
+        with the plain GRU (validation 0.775 against 0.765, test 0.769 against 0.779), and its validation
+        score swung between epochs. Two runs of it gave quite different results, so several seeds would be
+        needed to know whether attention helps on CUB captions.
+\end{itemize}
+Next we would penalize repeated phrasing during search (diverse beam search or sampling), fine-tune the
+encoder for captioning, and train with a sequence-level reward such as CIDEr itself instead of only the
+next-word loss.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{captioning/final_model_bad.png}
+  \caption{The test images with the lowest CIDEr-D for the final GRU with beam search.}
+  \label{fig:cap-fail}
+\end{figure}
+
+\subsection{Limitations of the study}
+
+\begin{itemize}
+  \item \textbf{One run per setting.} Every configuration was trained once, with seed 42. A rerun of the same
+        classifier differed by about two points, and the GRU--Transformer gap is within noise, so small
+        differences in our tables should not be read as real. Repeating the key runs with three seeds would
+        give error bars.
+  \item \textbf{Missing weights.} The original weights of seven Milestone 1 classification runs were not
+        kept; only their training histories were. Their scores are verified against TensorBoard, but the
+        models cannot be re-evaluated (Section~\ref{sec:tracking}).
+  \item \textbf{Different hardware.} Classification and captioning ran on a Colab T4 GPU and colorization on
+        an Apple M5 Pro, so training times are not comparable across tasks.
+  \item \textbf{A small validation split.} With 898 validation images, differences below about one point of
+        accuracy, or a few hundredths of CIDEr-D, cannot be separated from chance.
+\end{itemize}

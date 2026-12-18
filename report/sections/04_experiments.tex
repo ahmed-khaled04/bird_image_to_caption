@@ -1,0 +1,148 @@
+\section{Experiments}
+\label{sec:experiments}
+
+Every experiment uses the splits of Table~\ref{tab:splits}, the seed 42, and $224\times224$ inputs. Each
+run keeps the weights of its best epoch on the \emph{validation} split; the test split is used only for the
+final models (Section~\ref{sec:evaluation}). Classification and captioning ran on free Colab T4 GPUs, and
+colorization on an Apple M5 Pro laptop GPU (MPS). The settings of every run are in \texttt{configs/}.
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Classification: from scratch versus transfer learning}
+
+\paragraph{Setup.} Seven runs share one training loop (\texttt{src/training/trainer.py}): AdamW, batch
+size 32, weight decay $10^{-4}$, dropout 0.3 before the classification layer, the cross-entropy loss and
+the augmentation of Section~\ref{sec:data}. The scratch CNN trains for 30 epochs at a learning rate of
+$10^{-3}$, since it starts from nothing. Each pretrained encoder trains for 10 epochs, either
+\emph{frozen} (only the 200-class layer learns, learning rate $10^{-3}$) or \emph{fine-tuned} (all weights
+learn, learning rate $10^{-4}$, ten times smaller so the first updates do not erase the ImageNet features).
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Classification runs (\texttt{outputs/tables/transfer\_comparison.csv}). Best validation accuracy
+  on 898 images; trainable and total weights in millions.}
+  \label{tab:transfer}
+  \begin{tabular}{llrrrrr}
+    \toprule
+    Encoder & Mode & Trainable & Total & Epochs & Best val.\ acc. & Minutes \\
+    \midrule
+    Scratch CNN & from scratch & 4.98 & 4.98 & 30 & 30.51\% & 13.4 \\
+    ResNet-18 & frozen & 0.10 & 11.28 & 10 & 61.80\% & 3.4 \\
+    ResNet-18 & fine-tuned & 11.28 & 11.28 & 10 & 75.72\% & 7.1 \\
+    ResNet-50 & frozen & 0.41 & 23.92 & 10 & 63.14\% & 7.3 \\
+    ResNet-50 & fine-tuned & 23.92 & 23.92 & 10 & 75.72\% & 22.7 \\
+    EfficientNet-B0 & frozen & 0.26 & 4.26 & 10 & 77.95\% & 4.4 \\
+    EfficientNet-B0 & fine-tuned & 4.26 & 4.26 & 10 & \textbf{80.62\%} & 11.9 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Results.} Transfer learning wins by a wide margin (Table~\ref{tab:transfer},
+Figure~\ref{fig:transfer-curves}). The scratch CNN reaches only 30.5\% after 30 epochs, while every
+pretrained encoder passes 60\% in 10. With about 25 images per species, a network cannot learn general
+visual features (edges, textures, parts) from scratch; ImageNet's 1.2 million images already taught them.
+Three further observations:
+\begin{itemize}
+  \item \textbf{Fine-tuning beats freezing} for every encoder, by 2.7 points for EfficientNet-B0 and by
+        12--14 points for the ResNets. ImageNet features are general; fine-tuning adapts them to the small
+        details that separate bird species.
+  \item \textbf{Bigger is not better here.} ResNet-50 has 5.6 times the weights of EfficientNet-B0 and
+        takes twice as long per epoch, yet scores 4.9 points lower when fine-tuned.
+  \item \textbf{A frozen EfficientNet-B0} (77.95\%) already beats both fine-tuned ResNets while training
+        only 0.26\,M weights.
+\end{itemize}
+The scratch CNN's best epoch was its last (epoch 30), so it had not converged; more epochs would raise it,
+but it is unlikely to come near the pretrained encoders.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{transfer_learning_curves.png}
+  \caption{Training and validation curves of the seven classification runs.}
+  \label{fig:transfer-curves}
+\end{figure}
+
+\paragraph{Longer training of EfficientNet-B0.} Since fine-tuned EfficientNet-B0 was still improving at
+epoch 10, we also trained it for 20 epochs: with the default settings it reached 80.85\%, with a cosine
+learning-rate schedule 80.29\% (\texttt{notebooks/20-epoch-EfficientNet.ipynb} and
+\texttt{notebooks/efficientnet\_b0\_cosine\_scheduler.ipynb}). With the tuned settings of
+Section~\ref{sec:tuning} it reached 80.96\% at epoch 18, the best validation score of all runs, and it
+became the final classifier and the shared encoder (Section~\ref{sec:final-selection}). A Colab rerun of the
+10-epoch default run scored 78.73\% instead of 80.62\% (\texttt{notebooks/all\_models.ipynb}), so differences
+of 1--2 points between these runs are within run-to-run variation.
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Colorization}
+
+\paragraph{Setup.} One production run (\texttt{configs/colorization.yaml}): the frozen EfficientNet-B0
+from Milestone 1 with the U-Net decoder of Section~\ref{sec:models-col}, the L1 loss, AdamW at $10^{-3}$
+with weight decay $10^{-4}$, batch size 32, 30 epochs, and the geometric training augmentation (rotation,
+resized crop and flip; no colour jitter, which would change the target). The learning rate is halved after 3
+epochs without a lower validation loss. The run took 16 minutes on the Apple M5 Pro (31--33\,s per epoch,
+3.3\,GB of GPU memory).
+
+\paragraph{Results.} Most of the learning happened early: the training L1 fell from 0.083 to 0.041 and the
+validation L1 from 0.059 to 0.0465. Validation then fluctuated as the gains got smaller; the scheduler halved
+the learning rate after epochs 21 and 26, and epoch 30 had the lowest validation L1 (0.046546), so it was
+kept. The best epoch being the last one suggests that a longer run could still improve slightly.
+
+\paragraph{What was not tried.} We trained a single colorization configuration. The config file also
+supports fine-tuning the encoder with a ten times smaller learning rate (\texttt{freeze: false},
+\texttt{encoder\_lr}), and the code supports a squared-error loss, but neither was run for lack of time.
+Section~\ref{sec:failures} discusses what we would try next.
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Captioning: comparing decoders}
+
+\paragraph{Setup.} To compare decoders fairly, every caption run uses the same frozen EfficientNet-B0
+(\texttt{efficientnet\_b0\_tuned\_20}), the same cached features, vocabulary (1{,}124 tokens), data and
+seed. Only the decoder and its optimizer settings change (Section~\ref{sec:models-cap}):
+\begin{itemize}
+  \item \textbf{LSTM, GRU and GRU with attention}: Adam at $4\times10^{-4}$, gradient clipping at 5,
+        learning rate halved when the validation loss stops falling, batch size 64.
+  \item \textbf{Transformer}: AdamW at $5\times10^{-4}$ with 800 warm-up steps, weight decay 0.01,
+        gradient clipping at 1 and label smoothing 0.1, the usual recipe for training Transformers.
+\end{itemize}
+Each run trains for at most 20 epochs. After every epoch it captions the validation images with greedy
+decoding and computes their CIDEr-D; the epoch with the best CIDEr is kept, and training stops after 8 epochs
+without improvement. We select on CIDEr rather than on validation loss or BLEU, because the loss does not
+measure the captions actually written, and BLEU rewards the template sentence (Section~\ref{sec:evaluation}).
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Caption decoders. Validation CIDEr-D on the best epoch; time per epoch on a T4 GPU.}
+  \label{tab:decoders}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    & & Best & \multicolumn{2}{c}{Validation CIDEr-D} & Seconds \\
+    \cmidrule(lr){4-5}
+    Decoder & Weights & epoch & Greedy & Beam 3 & per epoch \\
+    \midrule
+    LSTM & 3.1\,M & 13 & 0.524 & 0.708 & 20 \\
+    GRU & 2.7\,M & 15 & 0.526 & 0.765 & 20 \\
+    Transformer & 3.8\,M & 15 & \textbf{0.588} & 0.748 & 35 \\
+    GRU with attention & 5.1\,M & 15 & 0.556 & \textbf{0.775} & 80$^{\dagger}$ \\
+    \bottomrule
+    \multicolumn{6}{p{0.92\linewidth}}{\footnotesize $^{\dagger}$ On the Apple M5 Pro, not a T4; the attention decoders
+    also run their RNN one step at a time, because every step's attention needs the previous memory.}
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{captioning/decoder_training_curves.png}
+  \caption{Validation loss and CIDEr-D of the LSTM, GRU and Transformer decoders per epoch.}
+  \label{fig:decoder-curves}
+\end{figure}
+
+\paragraph{Results.} Table~\ref{tab:decoders} and Figure~\ref{fig:decoder-curves} compare the decoders.
+With beam search, the score we select on, three decoders are close: the GRU with attention (0.775), the
+GRU (0.765) and the Transformer (0.748); the LSTM is clearly behind. The GRU and the Transformer are
+statistically tied: resampling the validation images gives a 95\% interval of $-0.003$ to $0.041$ for the
+GRU's lead, which includes zero, and each decoder was trained only once. The attention GRU's lead over the
+GRU (0.010) is smaller still, and on test the order reverses (Section~\ref{sec:evaluation}). The GRU is
+also the smallest decoder, and with the LSTM the fastest; the attention GRU has almost twice its weights
+and takes about four times as long per epoch. Section~\ref{sec:final-selection} explains how this tie was
+broken. The attention GRU's validation CIDEr-D was also the least stable, moving between 0.44 and 0.56
+from one epoch to the next with greedy decoding. Two earlier runs
+are kept in \texttt{caption\_results.csv} but left out of the comparison, because they differ in more than
+the decoder: a Transformer trained on another encoder checkpoint (\texttt{efficientnet\_b0\_finetune}) and an
+LSTM with an early-stopping patience of 4.

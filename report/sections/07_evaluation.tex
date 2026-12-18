@@ -1,0 +1,259 @@
+\section{Evaluation}
+\label{sec:evaluation}
+
+Every task is scored with several metrics, because each one misses something the others catch. All scores
+in this section are on the held-out test split (5{,}794 images), computed once after the final model of
+each task had been chosen on validation. The code is in \texttt{src/evaluation/}.
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Classification}
+
+For $M$ test images with true species $y_n$ and predicted species $\hat{y}_n=\arg\max_k \hat{p}(k\mid\mathbf{x}_n)$:
+
+\paragraph{Accuracy} is the share of images whose top prediction is right, and \textbf{top-5 accuracy} the
+share whose true species is among the five most probable:
+\begin{equation}
+  \mathrm{Acc} = \frac{1}{M}\sum_{n=1}^{M}\mathbb{1}[\hat{y}_n = y_n], \qquad
+  \mathrm{Acc@5} = \frac{1}{M}\sum_{n=1}^{M}\mathbb{1}\big[y_n \in \mathrm{top5}(\hat{p}(\cdot\mid\mathbf{x}_n))\big].
+\end{equation}
+Top-5 accuracy shows whether a wrong answer is still close: with 200 species, many errors are between two
+look-alike species.
+
+\paragraph{Precision, recall and F1 per species.} For species $k$, with $\mathrm{TP}_k$ the images of $k$
+predicted as $k$, $\mathrm{FP}_k$ the images of other species predicted as $k$, and $\mathrm{FN}_k$ the
+images of $k$ predicted as something else,
+\begin{equation}
+  P_k = \frac{\mathrm{TP}_k}{\mathrm{TP}_k+\mathrm{FP}_k}, \qquad
+  R_k = \frac{\mathrm{TP}_k}{\mathrm{TP}_k+\mathrm{FN}_k}, \qquad
+  F1_k = \frac{2\,P_k R_k}{P_k + R_k}.
+\end{equation}
+Precision asks ``when the model says $k$, is it right?'', recall asks ``does the model find the images of
+$k$?'', and F1 is their harmonic mean, which is low if either one is low. We report the \textbf{macro}
+average, $\frac{1}{200}\sum_k$, which gives every species the same weight. Since the test split has from 11
+to 30 images per species, accuracy alone would favour the large classes.
+
+\paragraph{Confusion matrix.} $C_{jk}$ counts the test images of species $j$ predicted as $k$. With 200
+classes the full matrix is unreadable, so we list its largest off-diagonal entries: the species pairs the
+model mixes up most (Figure~\ref{fig:confusions}).
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Final classifier (EfficientNet-B0, fine-tuned, tuned settings, 20 epochs) on the test split.}
+  \label{tab:cls-test}
+  \begin{tabular}{lr}
+    \toprule
+    Metric & Test score \\
+    \midrule
+    Accuracy & 78.24\% \\
+    Top-5 accuracy & 94.67\% \\
+    Macro precision & 79.23\% \\
+    Macro recall & 78.32\% \\
+    Macro F1 & 78.17\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{What the scores mean.} The model names the exact species of about 4 birds in 5, against a
+chance level of $1/200 = 0.5\%$, and the right species is in its top five for 95\% of images, so most
+errors are near misses. Macro precision, recall and F1 are within one point of accuracy, so the errors are
+not concentrated in a few small classes. The test accuracy is 2.7 points below the best validation accuracy
+(80.96\%). Part of that gap is expected, because the epoch and settings were chosen to maximize validation
+accuracy, and the test split is also less balanced. The largest confusions are between species that even
+birders separate with difficulty: Arctic Tern predicted as Common Tern (13 of its 29 test images), American Crow as
+Fish Crow (11), Loggerhead Shrike as Great Grey Shrike (11), Chuck-will's-widow as Whip-poor-will (11) and
+California Gull as Western Gull (10). The weakest species, California Gull, has an F1 of only 0.11.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{final_test/figures/test_efficientnet_b0_tuned_20_top_confusions.png}
+  \caption{The species pairs the final classifier confuses most on the test split.}
+  \label{fig:confusions}
+\end{figure}
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Colorization}
+
+Prediction $\hat{\mathbf{y}}$ and original $\mathbf{y}$ are RGB images in $[0,1]^{3\times H\times W}$ with
+$P = 3HW$ values. Each metric is computed per image and averaged over the images.
+
+\paragraph{MAE} is the mean absolute difference per colour value, the same quantity as the training loss:
+\begin{equation}
+  \mathrm{MAE} = \frac{1}{P}\sum_{c,i,j}\big|\hat{y}_{cij}-y_{cij}\big|.
+\end{equation}
+An MAE of 0.047 means each colour channel is off by about 4.7\% of its range, or 12 of 255 levels, on
+average.
+
+\paragraph{PSNR} (peak signal-to-noise ratio) is the mean squared error on a logarithmic scale, relative to
+the largest possible value (1 here):
+\begin{equation}
+  \mathrm{PSNR} = 10\log_{10}\frac{1}{\mathrm{MSE}}, \qquad
+  \mathrm{MSE} = \frac{1}{P}\sum_{c,i,j}\big(\hat{y}_{cij}-y_{cij}\big)^2 .
+\end{equation}
+It is measured in decibels; higher is better, and $+3$\,dB means the squared error is halved. Because the
+error is squared, PSNR punishes a few badly wrong pixels more than MAE does.
+
+\paragraph{The ``left gray'' baseline.} Both metrics reward a colorizer that changes nothing: the grayscale
+input itself, shown as an RGB image, already scores well because most of an image's information is in its
+brightness. A colorizer is only useful where it beats this baseline, so we report it next to every score.
+
+\paragraph{Colorfulness.} MAE and PSNR barely punish dull, washed-out colours, the typical failure of a
+colorizer. We therefore also measure colorfulness \citep{hasler2003colorfulness}. With
+$rg = R-G$ and $yb = \tfrac12(R+G)-B$ on the 0--255 scale,
+\begin{equation}
+  \mathcal{C} = \sqrt{\sigma_{rg}^2+\sigma_{yb}^2} + 0.3\sqrt{\mu_{rg}^2+\mu_{yb}^2},
+\end{equation}
+where $\sigma$ and $\mu$ are the standard deviation and mean over the pixels. It is 0 for a gray image, and
+the ratio between the colorfulness of the output and of the original shows how much colour is lost.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Final colorization model (frozen encoder, U-Net decoder, epoch 30) against leaving the image gray.}
+  \label{tab:col-test}
+  \begin{tabular}{lrr}
+    \toprule
+    & Test (5{,}794) & Validation (898) \\
+    \midrule
+    MAE, model & \textbf{0.0474} & 0.0465 \\
+    MAE, left gray & 0.0578 & 0.0572 \\
+    PSNR, model & \textbf{24.14\,dB} & 24.30\,dB \\
+    PSNR, left gray & 22.96\,dB & 23.20\,dB \\
+    Images where the model beats gray (PSNR) & 70.0\% & 68.0\% \\
+    Output colorfulness / original colorfulness & 64\% & 64\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{What the scores mean.} The model lowers the error of the gray image by 18\% (MAE 0.0578 to
+0.0474) and gains 1.2\,dB of PSNR, and it beats gray on 70\% of test images. Validation and test agree
+closely, so choosing the epoch on validation did not inflate the result. Its output keeps only 64\% of the
+original colourfulness: colours are right in kind but muted. The gain depends on the photo. On the most
+vivid quarter of the test images the model gains 3.1\,dB over gray (beating it on 92\% of them), while on
+the dullest quarter it loses 2.1\,dB, because it adds colour that is not there, such as painting a gray sky
+blue. Figure~\ref{fig:col-examples} shows random test examples; the failures are analysed in
+Section~\ref{sec:failures}.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{colorization/test_random.png}
+  \caption{Random test images: grayscale input, model output and original.}
+  \label{fig:col-examples}
+\end{figure}
+
+%---------------------------------------------------------------------------------------------------------
+\subsection{Captioning}
+
+Each generated caption $h$ is compared with all the cleaned reference captions $\mathcal{R}$ of its image
+(7 to 10). Our implementations follow the definitions of the COCO caption evaluation code
+(\texttt{pycocoevalcap}) that published results use, and are checked against hand-worked examples in
+\texttt{tests/test\_caption\_metrics.py}.
+
+\paragraph{BLEU-$n$} \citep{papineni2002bleu} measures $n$-gram precision: the share of the caption's runs
+of $n$ words that also appear in a reference. A word counts at most as many times as it appears in one
+reference (clipping), so repeating ``the'' does not help. Counts are summed over the whole test set before
+dividing:
+\begin{equation}
+  p_n = \frac{\sum_{h}\sum_{g\in h_n}\min\!\big(c_h(g),\,\max_{r\in\mathcal{R}_h} c_r(g)\big)}
+             {\sum_{h}\sum_{g\in h_n} c_h(g)}, \qquad
+  \mathrm{BLEU}\text{-}N = \mathrm{BP}\cdot\exp\Big(\frac{1}{N}\sum_{n=1}^{N}\log p_n\Big),
+\end{equation}
+where $h_n$ are the $n$-grams of $h$ and $c(g)$ counts $g$. The brevity penalty
+$\mathrm{BP}=\min\big(1,\, e^{\,1-r/c}\big)$, with $c$ the total length of the generated captions and $r$
+that of the closest-length references, stops very short captions from scoring well.
+
+\paragraph{ROUGE-L} \citep{lin2004rouge} uses the longest common subsequence (LCS): the longest list of
+words that appear in both captions in the same order, gaps allowed. It rewards the right sentence structure
+without requiring exact phrases:
+\begin{equation}
+  P = \max_{r}\frac{\mathrm{LCS}(h,r)}{|h|}, \quad
+  R = \max_{r}\frac{\mathrm{LCS}(h,r)}{|r|}, \quad
+  \mathrm{ROUGE\text{-}L} = \frac{(1+\beta^2)\,P\,R}{R+\beta^2 P}, \quad \beta = 1.2.
+\end{equation}
+
+\paragraph{CIDEr-D} \citep{vedantam2015cider} asks whether the caption says what most references say about
+\emph{this} image, rather than what every caption says about every image. Each caption becomes a vector
+$\mathbf{g}^n$ of its $n$-gram counts weighted by TF-IDF: an $n$-gram used in the references of many images,
+such as ``this bird has'', gets almost no weight, while a specific one such as ``red crown'' gets a lot.
+With $I$ images in the scored set and $\mathrm{df}(g)$ the number of images whose references contain $g$,
+\begin{equation}
+  w_h(g) = c_h(g)\,\log\frac{I}{\mathrm{df}(g)}, \qquad
+  \mathrm{CIDEr\text{-}D}(h) = \frac{10}{4}\sum_{n=1}^{4}\frac{1}{|\mathcal{R}|}\sum_{r\in\mathcal{R}}
+  e^{-\frac{(|h|-|r|)^2}{2\sigma^2}}\,
+  \frac{\min(\mathbf{g}_h^n,\mathbf{g}_r^n)\cdot\mathbf{g}_r^n}{\|\mathbf{g}_h^n\|\,\|\mathbf{g}_r^n\|},
+\end{equation}
+with $\sigma=6$. The $\min$ clips repeated $n$-grams, the Gaussian penalizes a length different from the
+reference, and the score is averaged over the images. It ranges from 0 to 10; good models score around 1.
+
+\paragraph{Baselines.} A score only means something next to what a caption \emph{without} a model gets
+(Table~\ref{tab:cap-baselines}). Because so many CUB captions follow one template, a single fixed
+sentence written for every image beats a real human caption on every metric, scoring 0.576 BLEU-4 against
+the human 0.233. So a high BLEU alone does not show that a model looks at the image. CIDEr resists this
+best: it ranks a random caption at less than half the human score, where BLEU-4 puts them almost level. We
+therefore select caption models on validation CIDEr, check that they beat the constant sentence, and read
+their captions.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Test scores of captions written without a model, and of our four decoders (beam size 3).}
+  \label{tab:cap-baselines}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Captions & BLEU-1 & BLEU-4 & ROUGE-L & CIDEr-D \\
+    \midrule
+    Human: one reference against the others & 0.738 & 0.233 & 0.482 & 0.230 \\
+    One fixed sentence for every image$^{*}$ & 0.874 & 0.576 & 0.706 & 0.377 \\
+    A random train caption & 0.697 & 0.209 & 0.477 & 0.097 \\
+    A random train caption of the same species & 0.766 & 0.283 & 0.522 & 0.252 \\
+    \midrule
+    LSTM & 0.918 & 0.672 & 0.752 & 0.722 \\
+    \textbf{GRU (final)} & 0.919 & \textbf{0.682} & \textbf{0.758} & \textbf{0.779} \\
+    Transformer & 0.918 & 0.680 & 0.757 & 0.766 \\
+    GRU with attention & \textbf{0.919} & 0.674 & 0.754 & 0.769 \\
+    \bottomrule
+    \multicolumn{5}{l}{\footnotesize $^{*}$ ``this bird has wings that are brown and has a white belly''} \\
+  \end{tabular}
+\end{table}
+
+\paragraph{What the scores mean.} All four decoders score about twice the CIDEr of the fixed sentence, so
+they do use the image. The final GRU (CIDEr 0.779, BLEU-4 0.682) is ahead of the Transformer by only 0.013
+on test, a gap within run-to-run variation, and both are clearly ahead of the LSTM. The scores also need a
+caveat: with beam search the GRU writes only 132 different sentences for the 5{,}794 test images, almost
+all following the same template. The metrics reward the dataset's template, so they overstate how well a
+caption describes its own bird. Figure~\ref{fig:cap-examples} shows captions next to their references.
+
+\paragraph{Attention.} The GRU with attention (Section~\ref{sec:models-cap}), which looks at the 49 regions
+again before every word, had the best validation CIDEr-D with beam search (0.775 against 0.765 for the GRU),
+but on test it scores 0.769, below the GRU's 0.779. The two are tied within the noise of a single run, and
+attention brought no measurable gain here. Table~\ref{tab:cap-greedy} shows how much each decoder owes to beam
+search:
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Test CIDEr-D of each decoder with greedy decoding and with beam search (beam size 3).}
+  \label{tab:cap-greedy}
+  \begin{tabular}{lrrr}
+    \toprule
+    Decoder & Greedy & Beam 3 & Gain from beam search \\
+    \midrule
+    LSTM & 0.533 & 0.722 & $+0.189$ \\
+    GRU & 0.542 & \textbf{0.779} & $+0.237$ \\
+    Transformer & \textbf{0.573} & 0.766 & $+0.193$ \\
+    GRU with attention & 0.563 & 0.769 & $+0.206$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Beam search adds 0.19 to 0.24 CIDEr-D to every decoder, more than any difference between the decoders.
+It also pushes all of them towards the same safe template sentence: with beam search the attention GRU
+writes only about 100 different captions for the test images, against 132 for the GRU. This explains why
+the decoders end up so close: the search, more than the architecture, decides what the final captions look
+like. With greedy decoding the Transformer is best (0.573), the attention GRU second (0.563). An earlier
+attention GRU run, trained on the splits before the duplicate images were removed, reached 0.645 with
+greedy decoding but only 0.742 with beam search; together with its epoch-to-epoch swings, this shows that
+one run of this decoder is not a reliable estimate of what attention can do.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{captioning/final_model_good.png}
+  \caption{Test images with the final GRU's caption (beam 3) and reference captions.}
+  \label{fig:cap-examples}
+\end{figure}
